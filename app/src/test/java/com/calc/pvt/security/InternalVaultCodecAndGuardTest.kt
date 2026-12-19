@@ -29,7 +29,13 @@ class InternalVaultCodecAndGuardTest {
         assertEquals("vault_pin_salt", InternalVaultCodec.notesKeyPinSalt())
         assertEquals("vault_biometric_enabled", InternalVaultCodec.notesKeyBioEnabled())
         assertEquals("com.calc.pvt", InternalVaultCodec.expectedPackageName())
-        assertEquals(32, InternalVaultCodec.expectedReleaseCertSha256().size)
+        val certSha256 = InternalVaultCodec.expectedReleaseCertSha256()
+        assertEquals(32, certSha256.size)
+        val hexSha256 = certSha256.joinToString(":") { "%02X".format(it) }
+        assertEquals(
+            "D9:6C:04:94:C3:2D:1E:01:34:7A:3D:E7:72:EF:38:99:EF:14:7F:60:51:06:F6:28:5F:3F:60:94:44:71:4C:C1",
+            hexSha256
+        )
 
         val elapsedMs = (System.nanoTime() - startNs) / 1_000_000.0
         assertTrue("Decoding took too long: ${elapsedMs}ms", elapsedMs < 50.0)
