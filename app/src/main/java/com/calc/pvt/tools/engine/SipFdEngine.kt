@@ -35,8 +35,16 @@ object SipFdEngine {
         years: Int
     ): SipFdResult {
         val safeMonthly = if (monthlyInvestment.signum() < 0) BigDecimal.ZERO else monthlyInvestment
-        val safeStepUp = if (annualStepUpPercent.signum() < 0) BigDecimal.ZERO else annualStepUpPercent
-        val safeReturn = if (annualReturnPercent.signum() < 0) BigDecimal.ZERO else annualReturnPercent
+        val safeStepUp = if (annualStepUpPercent.signum() < 0) {
+            BigDecimal.ZERO
+        } else {
+            annualStepUpPercent.min(BigDecimal("10000"))
+        }
+        val safeReturn = if (annualReturnPercent.signum() < 0) {
+            BigDecimal.ZERO
+        } else {
+            annualReturnPercent.min(BigDecimal("10000"))
+        }
         val safeYears = years.coerceIn(1, MAX_YEARS)
 
         val monthlyRate = safeReturn.divide(TWELVE_HUNDRED, MC)
@@ -72,7 +80,11 @@ object SipFdEngine {
         compounding: FdCompounding = FdCompounding.QUARTERLY
     ): SipFdResult {
         val safeDeposit = if (depositAmount.signum() < 0) BigDecimal.ZERO else depositAmount
-        val safeRate = if (annualRatePercent.signum() < 0) BigDecimal.ZERO else annualRatePercent
+        val safeRate = if (annualRatePercent.signum() < 0) {
+            BigDecimal.ZERO
+        } else {
+            annualRatePercent.min(BigDecimal("10000"))
+        }
         val safeYears = if (years.signum() <= 0) BigDecimal.ZERO else years.min(BigDecimal("100"))
 
         val n = compounding.periodsPerYear
@@ -91,8 +103,18 @@ object SipFdEngine {
             val intPeriods = totalPeriods.intValueExact()
             safeDeposit.multiply(onePlusPeriodic.pow(intPeriods, MC), MC)
         } else {
-            val factor = onePlusPeriodic.toDouble().pow(totalPeriods.toDouble())
-            safeDeposit.multiply(BigDecimal.valueOf(factor), MC)
+            val wholePeriods = totalPeriods.toInt().coerceAtLeast(0)
+            val fracPeriods = totalPeriods.subtract(BigDecimal.valueOf(wholePeriods.toLong()), MC)
+                .toDouble()
+                .coerceIn(0.0, 1.0)
+            val intPow = if (wholePeriods > 0) onePlusPeriodic.pow(wholePeriods, MC) else BigDecimal.ONE
+            val fracFactor = onePlusPeriodic.toDouble().pow(fracPeriods)
+            val fracPow = if (fracFactor.isFinite() && fracFactor > 0.0) {
+                BigDecimal.valueOf(fracFactor)
+            } else {
+                BigDecimal.ONE
+            }
+            safeDeposit.multiply(intPow, MC).multiply(fracPow, MC)
         }
 
         val returns = maturity.subtract(safeDeposit, MC).coerceAtLeast(BigDecimal.ZERO)

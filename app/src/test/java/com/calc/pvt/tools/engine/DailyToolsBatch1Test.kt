@@ -259,4 +259,30 @@ class DailyToolsBatch1Test {
         )
         assertTrue(zeroBase is PercentageEngine.PercentageResult.Error)
     }
+
+    @Test
+    fun emiAndSipFd_extremeRatesDoNotThrowOverflowOrNaN() {
+        val emiHugeRate = EmiEngine.calculate(
+            principal = BigDecimal("1000000"),
+            annualRatePercent = BigDecimal("999999999999"),
+            tenureMonths = 600
+        )
+        assertTrue(emiHugeRate.monthlyEmi > BigDecimal.ZERO)
+
+        val fdHugeRate = SipFdEngine.calculateFixedDeposit(
+            depositAmount = BigDecimal("100000"),
+            annualRatePercent = BigDecimal("50000"),
+            years = BigDecimal("99.5"),
+            compounding = SipFdEngine.FdCompounding.QUARTERLY
+        )
+        assertTrue(fdHugeRate.maturityValue > BigDecimal("100000"))
+
+        val sipHugeRate = SipFdEngine.calculateStepUpSip(
+            monthlyInvestment = BigDecimal("5000"),
+            annualStepUpPercent = BigDecimal("50000"),
+            annualReturnPercent = BigDecimal("50000"),
+            years = 60
+        )
+        assertTrue(sipHugeRate.maturityValue > BigDecimal.ZERO)
+    }
 }

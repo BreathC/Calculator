@@ -54,7 +54,8 @@ class SplitBarView @JvmOverloads constructor(
             leftFraction = 0.5f
         } else {
             hasData = true
-            leftFraction = (safeLeft.toDouble() / sum.toDouble()).toFloat().coerceIn(0f, 1f)
+            val ratio = safeLeft.divide(sum, java.math.MathContext.DECIMAL32).toFloat()
+            leftFraction = if (ratio.isFinite()) ratio.coerceIn(0f, 1f) else 0.5f
         }
         updateGeometry()
         invalidate()

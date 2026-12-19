@@ -180,6 +180,9 @@ object CalculatorEngine {
                         }
                     }
 
+                    if (i < input.length && input[i] == '.') {
+                        return null
+                    }
                     val rawNum = input.substring(start, i).replace('−', '-')
                     if (!hasDigit) {
                         if (isLivePreview && i == input.length) {
@@ -400,6 +403,7 @@ object CalculatorEngine {
         private val angleMode: AngleMode
     ) {
         private var pos = 0
+        private var depth = 0
 
         fun isAtEnd(): Boolean = pos >= tokens.size
 
@@ -407,7 +411,18 @@ object CalculatorEngine {
 
         private fun consume(): Token = tokens[pos++]
 
-        fun parseExpression(): BigDecimal = parseAdditive()
+        private inline fun <T> withDepth(block: () -> T): T {
+            if (++depth > 200) {
+                throw EvalException(ErrorReason.SYNTAX, "Expression too nested")
+            }
+            return try {
+                block()
+            } finally {
+                depth--
+            }
+        }
+
+        fun parseExpression(): BigDecimal = withDepth { parseAdditive() }
 
         private fun parseAdditive(): BigDecimal {
             var left = parseMultiplicative().value

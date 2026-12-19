@@ -39,7 +39,11 @@ object EmiEngine {
         prepaymentType: PrepaymentType = PrepaymentType.NONE
     ): EmiResult {
         val safeP = if (principal.signum() < 0) BigDecimal.ZERO else principal
-        val safeRate = if (annualRatePercent.signum() < 0) BigDecimal.ZERO else annualRatePercent
+        val safeRate = if (annualRatePercent.signum() < 0) {
+            BigDecimal.ZERO
+        } else {
+            annualRatePercent.min(BigDecimal("100000"))
+        }
         val safeMonths = tenureMonths.coerceIn(1, MAX_TENURE_MONTHS)
         val safePrepay = if (extraPrepayment.signum() < 0) BigDecimal.ZERO else extraPrepayment
 

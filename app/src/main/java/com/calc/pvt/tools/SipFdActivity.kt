@@ -125,7 +125,7 @@ class SipFdActivity : BaseDailyToolActivity() {
                 monthlyInvestment = amount,
                 annualStepUpPercent = stepUp,
                 annualReturnPercent = rate,
-                years = yearsDec.toInt().coerceIn(1, 60)
+                years = yearsDec.coerceIn(BigDecimal.ONE, BigDecimal(60)).toInt()
             )
         }
 

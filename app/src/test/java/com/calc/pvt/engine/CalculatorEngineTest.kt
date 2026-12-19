@@ -170,4 +170,12 @@ class CalculatorEngineTest {
         assertError(ErrorReason.DOMAIN_ERROR, "(-4)^0.5")
         assertError(ErrorReason.OVERFLOW, "9^9999999")
     }
+
+    @Test
+    fun malformedMultiDotAndDeepNesting_returnCleanSyntaxErrors() {
+        assertError(ErrorReason.SYNTAX, "1.2.3")
+        assertError(ErrorReason.SYNTAX, "1..2")
+        val deepExpr = "(".repeat(250) + "1" + ")".repeat(250)
+        assertError(ErrorReason.SYNTAX, deepExpr)
+    }
 }

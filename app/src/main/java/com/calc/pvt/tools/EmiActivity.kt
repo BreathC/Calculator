@@ -101,7 +101,10 @@ class EmiActivity : BaseDailyToolActivity() {
         if (!::contentBinding.isInitialized) return
         val principal = parseDecimal(contentBinding.etEmiPrincipal)
         val rate = parseDecimal(contentBinding.etEmiRate)
-        val rawTenure = parseDecimal(contentBinding.etEmiTenure, BigDecimal.ONE).toInt().coerceAtLeast(1)
+        val maxRaw = if (isTenureYears) BigDecimal(50) else BigDecimal(600)
+        val rawTenure = parseDecimal(contentBinding.etEmiTenure, BigDecimal.ONE)
+            .coerceIn(BigDecimal.ONE, maxRaw)
+            .toInt()
         val tenureMonths = if (isTenureYears) (rawTenure * 12).coerceAtMost(600) else rawTenure.coerceAtMost(600)
         val prepayAmount = parseDecimal(contentBinding.etEmiPrepay)
 
