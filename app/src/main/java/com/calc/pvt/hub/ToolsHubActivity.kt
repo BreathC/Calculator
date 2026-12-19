@@ -136,6 +136,9 @@ class ToolsHubActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        if (::binding.isInitialized) {
+            binding.rvToolsGrid.adapter = null
+        }
         super.onDestroy()
     }
 

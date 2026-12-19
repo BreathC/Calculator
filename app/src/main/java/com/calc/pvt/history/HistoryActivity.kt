@@ -105,6 +105,9 @@ class HistoryActivity : AppCompatActivity() {
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
         dismissConfirmDialogSafely()
+        if (::binding.isInitialized) {
+            binding.rvHistory.adapter = null
+        }
         super.onDestroy()
     }
 

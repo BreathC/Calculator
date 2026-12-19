@@ -2,6 +2,7 @@ package com.calc.pvt.history
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.calc.pvt.core.AppExecutors
 import com.calc.pvt.engine.BrandSignatureHelper
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,14 +24,24 @@ class HistoryRepository internal constructor(
 
     private val lock = Any()
     private val entries = ArrayList<HistoryEntry>()
+    @Volatile
+    private var loadedFromStorage = false
 
-    init {
-        loadFromPrefs()
+    fun prewarm() {
+        synchronized(lock) {
+            ensureLoadedLocked()
+        }
     }
 
-    fun getAll(): List<HistoryEntry> = synchronized(lock) { entries.toList() }
+    fun getAll(): List<HistoryEntry> = synchronized(lock) {
+        ensureLoadedLocked()
+        entries.toList()
+    }
 
-    fun size(): Int = synchronized(lock) { entries.size }
+    fun size(): Int = synchronized(lock) {
+        ensureLoadedLocked()
+        entries.size
+    }
 
     fun saveCalculation(
         expression: String,
@@ -59,6 +70,7 @@ class HistoryRepository internal constructor(
         )
 
         synchronized(lock) {
+            ensureLoadedLocked()
             entries.add(0, entry)
             while (entries.size > MAX_ENTRIES) {
                 entries.removeAt(entries.lastIndex)
@@ -74,6 +86,7 @@ class HistoryRepository internal constructor(
         val lower = trimmed.lowercase()
         val stripped = lower.replace(",", "")
         return synchronized(lock) {
+            ensureLoadedLocked()
             entries.filter { item ->
                 item.expression.lowercase().contains(lower) ||
                     item.formattedResult.lowercase().contains(lower) ||
@@ -85,6 +98,7 @@ class HistoryRepository internal constructor(
 
     fun deleteById(id: String): DeletedRecord? {
         return synchronized(lock) {
+            ensureLoadedLocked()
             val idx = entries.indexOfFirst { it.id == id }
             if (idx < 0) return@synchronized null
             val removed = entries.removeAt(idx)
@@ -95,6 +109,7 @@ class HistoryRepository internal constructor(
 
     fun restore(entry: HistoryEntry, originalIndex: Int) {
         synchronized(lock) {
+            ensureLoadedLocked()
             if (entries.any { it.id == entry.id }) return
             val safeIndex = originalIndex.coerceIn(0, entries.size)
             entries.add(safeIndex, entry)
@@ -107,21 +122,22 @@ class HistoryRepository internal constructor(
 
     fun clearAll() {
         synchronized(lock) {
+            ensureLoadedLocked()
             if (entries.isEmpty()) return
             entries.clear()
             persistLocked()
         }
     }
 
-    private fun loadFromPrefs() {
+    private fun ensureLoadedLocked() {
+        if (loadedFromStorage) return
+        loadedFromStorage = true
         val json = prefs.getString(KEY_HISTORY_JSON, null) ?: return
         val decoded = codec.decode(json)
-        synchronized(lock) {
-            entries.clear()
-            val limit = minOf(decoded.size, MAX_ENTRIES)
-            for (i in 0 until limit) {
-                entries.add(decoded[i])
-            }
+        entries.clear()
+        val limit = minOf(decoded.size, MAX_ENTRIES)
+        for (i in 0 until limit) {
+            entries.add(decoded[i])
         }
     }
 
@@ -185,7 +201,10 @@ class HistoryRepository internal constructor(
             return instance ?: synchronized(this) {
                 instance ?: HistoryRepository(
                     context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                ).also { instance = it }
+                ).also { repo ->
+                    instance = repo
+                    AppExecutors.runIo { repo.prewarm() }
+                }
             }
         }
     }

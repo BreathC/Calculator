@@ -147,6 +147,9 @@ class NotesActivity : AppCompatActivity() {
         dismissActiveDialog()
         cancelActiveBiometricPrompt()
         mainHandler.removeCallbacksAndMessages(null)
+        if (::binding.isInitialized) {
+            binding.rvNotes.adapter = null
+        }
         super.onDestroy()
     }
 

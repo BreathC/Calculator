@@ -70,10 +70,6 @@
     <string name="msg_memory_cleared">Memory cleared</string>
     <string name="msg_pasted">Expression pasted</string>
     <string name="msg_clipboard_empty">Clipboard has no valid math expression</string>
-    <string name="msg_tools_soon">Tools &amp; Converters coming in next phase</string>
-    <string name="msg_floating_soon">Floating Calculator coming in next phase</string>
-    <string name="msg_sci_on">Scientific mode enabled</string>
-    <string name="msg_sci_off">Scientific mode off</string>
     <string name="msg_wide_sci_active">Scientific keys are expanded in wide layout</string>
     <string name="menu_notes">Notes</string>
     <string name="menu_history">History</string>
