@@ -50,6 +50,42 @@
             android:theme="@style/Theme.Calculator"
             android:windowSoftInputMode="stateAlwaysHidden" />
 
+        <activity
+            android:name=".tools.GstActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".tools.DiscountActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".tools.EmiActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".tools.SipFdActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".tools.ProfitMarginActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".tools.PercentageActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
     </application>
 
 </manifest>

@@ -4,6 +4,12 @@ import android.content.Context
 import android.content.Intent
 import com.calc.pvt.converter.UnitConversionEngine
 import com.calc.pvt.converter.UnitConverterActivity
+import com.calc.pvt.tools.DiscountActivity
+import com.calc.pvt.tools.EmiActivity
+import com.calc.pvt.tools.GstActivity
+import com.calc.pvt.tools.PercentageActivity
+import com.calc.pvt.tools.ProfitMarginActivity
+import com.calc.pvt.tools.SipFdActivity
 
 /**
  * Explicit router dispatching all 12 Daily Tools and 16 Unit Converters while recording
@@ -50,14 +56,40 @@ object ToolRouter {
     }
 
     private fun routeDailyTool(context: Context, tool: ToolItem): DispatchResult {
-        if (tool.id == ToolRegistry.TOOL_CURRENCY) {
-            val category = UnitConversionEngine.categoryFromToolId(tool.id)
-            if (category != null) {
-                val intent = Intent(context, UnitConverterActivity::class.java).apply {
-                    putExtra(UnitConverterActivity.EXTRA_CATEGORY, category.name)
+        when (tool.id) {
+            ToolRegistry.TOOL_CURRENCY -> {
+                val category = UnitConversionEngine.categoryFromToolId(tool.id)
+                if (category != null) {
+                    val intent = Intent(context, UnitConverterActivity::class.java).apply {
+                        putExtra(UnitConverterActivity.EXTRA_CATEGORY, category.name)
+                    }
+                    context.startActivity(intent)
+                    return DispatchResult.Ready(tool, "tool:currency")
                 }
-                context.startActivity(intent)
-                return DispatchResult.Ready(tool, "tool:currency")
+            }
+            ToolRegistry.TOOL_GST -> {
+                context.startActivity(Intent(context, GstActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:gst")
+            }
+            ToolRegistry.TOOL_DISCOUNT -> {
+                context.startActivity(Intent(context, DiscountActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:discount")
+            }
+            ToolRegistry.TOOL_EMI -> {
+                context.startActivity(Intent(context, EmiActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:emi")
+            }
+            ToolRegistry.TOOL_INTEREST -> {
+                context.startActivity(Intent(context, SipFdActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:interest")
+            }
+            ToolRegistry.TOOL_PERCENTAGE -> {
+                context.startActivity(Intent(context, PercentageActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:percentage")
+            }
+            "tool_profit_margin" -> {
+                context.startActivity(Intent(context, ProfitMarginActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:profit_margin")
             }
         }
         val routeKey = when (tool.id) {
