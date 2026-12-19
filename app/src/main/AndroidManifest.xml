@@ -134,6 +134,10 @@
             android:theme="@style/Theme.Calculator"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
+        <service
+            android:name=".overlay.FloatingOverlayService"
+            android:exported="false" />
+
     </application>
 
 </manifest>

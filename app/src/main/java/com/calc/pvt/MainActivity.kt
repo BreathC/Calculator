@@ -2,11 +2,13 @@ package com.calc.pvt
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -37,6 +39,7 @@ import com.calc.pvt.history.HistoryActivity
 import com.calc.pvt.history.HistoryRepository
 import com.calc.pvt.hub.ToolsHubActivity
 import com.calc.pvt.notes.NotesActivity
+import com.calc.pvt.overlay.FloatingOverlayService
 import com.calc.pvt.ui.BackspaceKeyDrawable
 import com.calc.pvt.ui.NeuDrawable
 import com.calc.pvt.ui.ObsidianOverflowMenu
@@ -64,6 +67,16 @@ class MainActivity : AppCompatActivity() {
         val selectedResult = data.getStringExtra(HistoryActivity.EXTRA_SELECTED_RESULT) ?: return@registerForActivityResult
         val selectedOp = data.getStringExtra(HistoryActivity.EXTRA_SELECTED_OPERATOR)
         injectHistorySelection(selectedResult, selectedOp)
+    }
+
+    private val overlayPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Settings.canDrawOverlays(this)) {
+            startFloatingOverlay()
+        } else {
+            showSnackbar("Overlay permission denied")
+        }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -154,6 +167,9 @@ class MainActivity : AppCompatActivity() {
         cacheThemeColors()
         collectKeyGroups()
         restoreState(savedInstanceState)
+        if (savedInstanceState == null) {
+            applyExpandedOverlayIntent(intent)
+        }
         setupTopBar()
         setupUtilityAndMemoryBar()
         setupKeypadListeners()
@@ -169,6 +185,16 @@ class MainActivity : AppCompatActivity() {
             evaluatePreview = savedInstanceState == null ||
                 (previewColorMode == PREVIEW_NORMAL && !isSignatureShown)
         )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (applyExpandedOverlayIntent(intent)) {
+            applyScientificTrayState(animate = false)
+            updateAngleModeUi()
+            renderExpressionAndPreview(evaluatePreview = rawExpression.isNotEmpty())
+        }
     }
 
     override fun onResume() {
@@ -528,7 +554,7 @@ class MainActivity : AppCompatActivity() {
 
         attachTactileFeedback(binding.btnFloatingCalc)
         binding.btnFloatingCalc.setOnClickListener {
-            showSnackbar(getString(R.string.msg_floating_soon))
+            launchFloatingOverlayOrRequestPermission()
         }
 
         attachTactileFeedback(binding.btnOverflowMenu)
@@ -1214,6 +1240,66 @@ class MainActivity : AppCompatActivity() {
         justCommittedResult = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
+    }
+
+    private fun launchFloatingOverlayOrRequestPermission() {
+        if (Settings.canDrawOverlays(this)) {
+            startFloatingOverlay()
+            return
+        }
+        val packageUri = Uri.parse("package:$packageName")
+        val permIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
+        try {
+            overlayPermissionLauncher.launch(permIntent)
+        } catch (_: ActivityNotFoundException) {
+            try {
+                overlayPermissionLauncher.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            } catch (_: ActivityNotFoundException) {
+                showSnackbar("Overlay settings unavailable on this device")
+            }
+        }
+    }
+
+    private fun startFloatingOverlay() {
+        val serviceIntent = Intent(this, FloatingOverlayService::class.java).apply {
+            if (rawExpression.isNotEmpty() && !isSignatureShown) {
+                putExtra(FloatingOverlayService.EXTRA_INITIAL_EXPRESSION, rawExpression)
+            }
+            putExtra(FloatingOverlayService.EXTRA_INITIAL_SCI_MODE, isScientificMode)
+        }
+        try {
+            startService(serviceIntent)
+            moveTaskToBack(true)
+        } catch (_: SecurityException) {
+            showSnackbar("Overlay permission required")
+        } catch (_: IllegalStateException) {
+            showSnackbar("Unable to start floating calculator")
+        }
+    }
+
+    private fun applyExpandedOverlayIntent(sourceIntent: Intent?): Boolean {
+        if (sourceIntent == null || !sourceIntent.hasExtra(FloatingOverlayService.EXTRA_EXPANDED_EXPRESSION)) {
+            return false
+        }
+        val expr = sourceIntent.getStringExtra(FloatingOverlayService.EXTRA_EXPANDED_EXPRESSION) ?: ""
+        val sciMode = sourceIntent.getBooleanExtra(FloatingOverlayService.EXTRA_EXPANDED_SCI_MODE, false)
+        val angleName = sourceIntent.getStringExtra(FloatingOverlayService.EXTRA_EXPANDED_ANGLE_MODE)
+
+        sourceIntent.removeExtra(FloatingOverlayService.EXTRA_EXPANDED_EXPRESSION)
+        sourceIntent.removeExtra(FloatingOverlayService.EXTRA_EXPANDED_SCI_MODE)
+        sourceIntent.removeExtra(FloatingOverlayService.EXTRA_EXPANDED_ANGLE_MODE)
+
+        rawExpression = expr
+        justCommittedResult = false
+        isSignatureShown = false
+        if (!isWideLandscapeActive) {
+            isScientificMode = sciMode
+            updateScientificBackCallbackState()
+        }
+        if (angleName != null) {
+            angleMode = if (angleName == AngleMode.RAD.name) AngleMode.RAD else AngleMode.DEG
+        }
+        return true
     }
 
     private fun showSnackbar(message: String) {
