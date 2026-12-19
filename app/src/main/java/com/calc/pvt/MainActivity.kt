@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
@@ -16,6 +17,7 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
@@ -31,6 +33,8 @@ import com.calc.pvt.engine.ExpressionInputSanitizer
 import com.calc.pvt.engine.NumberFormatter
 import com.calc.pvt.engine.ResponsiveMetrics
 import com.calc.pvt.engine.ResponsiveMetricsCalculator
+import com.calc.pvt.history.HistoryActivity
+import com.calc.pvt.history.HistoryRepository
 import com.calc.pvt.ui.BackspaceKeyDrawable
 import com.calc.pvt.ui.NeuDrawable
 import com.calc.pvt.ui.ObsidianOverflowMenu
@@ -47,7 +51,18 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: PreferencesStore
+    private lateinit var historyRepository: HistoryRepository
     private lateinit var overflowMenu: ObsidianOverflowMenu
+
+    private val historyLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { activityResult ->
+        if (activityResult.resultCode != RESULT_OK) return@registerForActivityResult
+        val data = activityResult.data ?: return@registerForActivityResult
+        val selectedResult = data.getStringExtra(HistoryActivity.EXTRA_SELECTED_RESULT) ?: return@registerForActivityResult
+        val selectedOp = data.getStringExtra(HistoryActivity.EXTRA_SELECTED_OPERATOR)
+        injectHistorySelection(selectedResult, selectedOp)
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val decelerateInterpolator = DecelerateInterpolator()
@@ -131,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        historyRepository = HistoryRepository.getInstance(this)
         onBackPressedDispatcher.addCallback(this, scientificBackCallback)
 
         cacheThemeColors()
@@ -323,7 +339,7 @@ class MainActivity : AppCompatActivity() {
         binding.topActionBar.layoutParams = binding.topActionBar.layoutParams.apply { height = topBarH }
         val topIconPad = UiUtils.dpToPx(this, metrics.topBarIconPaddingDp)
         val topTouchW = UiUtils.dpToPx(this, metrics.topBarHeightDp.coerceAtLeast(36f))
-        listOf(binding.btnToolsHub, binding.btnFloatingCalc, binding.btnOverflowMenu).forEach { btn ->
+        listOf(binding.btnToolsHub, binding.btnHistory, binding.btnFloatingCalc, binding.btnOverflowMenu).forEach { btn ->
             btn.layoutParams = btn.layoutParams.apply {
                 width = topTouchW
                 height = topBarH
@@ -500,6 +516,11 @@ class MainActivity : AppCompatActivity() {
         attachTactileFeedback(binding.btnToolsHub)
         binding.btnToolsHub.setOnClickListener {
             showSnackbar(getString(R.string.msg_tools_soon))
+        }
+
+        attachTactileFeedback(binding.btnHistory)
+        binding.btnHistory.setOnClickListener {
+            historyLauncher.launch(Intent(this, HistoryActivity::class.java))
         }
 
         attachTactileFeedback(binding.btnFloatingCalc)
@@ -946,6 +967,13 @@ class MainActivity : AppCompatActivity() {
                     decimalPrecision = prefs.decimalPrecision
                 )
                 prefs.lastCalcResult = formattedForPrefs
+                historyRepository.saveCalculation(
+                    expression = rawExpression,
+                    formattedResult = formattedForPrefs,
+                    rawResult = canonical,
+                    isSignature = false,
+                    isError = false
+                )
                 rawExpression = canonical
                 lastPreviewText = ""
                 previewColorMode = PREVIEW_NORMAL
@@ -1165,6 +1193,24 @@ class MainActivity : AppCompatActivity() {
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
         showSnackbar(getString(R.string.msg_pasted))
+    }
+
+    private fun injectHistorySelection(rawResult: String, operator: String?) {
+        val normalizedResult = rawResult.replace('-', '−')
+        val payload = if (operator.isNullOrEmpty()) normalizedResult else "$normalizedResult$operator"
+        rawExpression = if (justCommittedResult || rawExpression.isEmpty()) {
+            payload
+        } else {
+            val last = rawExpression.last()
+            if (last == '+' || last == '−' || last == '×' || last == '÷' || last == '^' || last == '(' || last == '|') {
+                rawExpression + payload
+            } else {
+                "$rawExpression×$payload"
+            }
+        }
+        justCommittedResult = false
+        isSignatureShown = false
+        renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun showSnackbar(message: String) {

@@ -34,6 +34,16 @@
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_tools_hub" />
 
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/btnHistory"
+                android:layout_width="44dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_history"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_history" />
+
             <Space
                 android:layout_width="0dp"
                 android:layout_height="1dp"

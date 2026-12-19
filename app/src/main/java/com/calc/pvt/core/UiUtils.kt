@@ -98,6 +98,7 @@ object UiUtils {
         applyTop: Boolean = true,
         applyRight: Boolean = true,
         applyBottom: Boolean = true,
+        includeIme: Boolean = false,
         onInsetsApplied: ((left: Int, top: Int, right: Int, bottom: Int) -> Unit)? = null
     ) {
         val initialLeft = target.paddingLeft
@@ -105,10 +106,17 @@ object UiUtils {
         val initialRight = target.paddingRight
         val initialBottom = target.paddingBottom
 
+        val typeMask = if (includeIme) {
+            WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or
+                WindowInsetsCompat.Type.ime()
+        } else {
+            WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout()
+        }
+
         ViewCompat.setOnApplyWindowInsetsListener(target) { view, windowInsets ->
-            val bars = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
+            val bars = windowInsets.getInsets(typeMask)
             view.setPadding(
                 initialLeft + if (applyLeft) bars.left else 0,
                 initialTop + if (applyTop) bars.top else 0,
