@@ -3,6 +3,7 @@ package com.calc.pvt
 import android.app.Application
 import android.content.ComponentCallbacks2
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.security.ReleaseIntegrityGuard
 import com.calc.pvt.ui.NeuDrawable
 
 /**
@@ -12,6 +13,7 @@ class CalculatorApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ReleaseIntegrityGuard.enforceIfRelease(this)
         PreferencesStore.init(this)
     }
 

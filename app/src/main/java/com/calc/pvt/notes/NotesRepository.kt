@@ -3,6 +3,7 @@ package com.calc.pvt.notes
 import android.content.Context
 import android.content.SharedPreferences
 import com.calc.pvt.core.AppExecutors
+import com.calc.pvt.security.InternalVaultCodec
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -36,27 +37,31 @@ class NotesRepository internal constructor(
     private val lock = Any()
     private var cachedNotes: MutableList<NoteItem>? = null
 
+    private val keyPinHash: String get() = InternalVaultCodec.notesKeyPinHash()
+    private val keyPinSalt: String get() = InternalVaultCodec.notesKeyPinSalt()
+    private val keyBiometricEnabled: String get() = InternalVaultCodec.notesKeyBioEnabled()
+
     val isLockEnabled: Boolean
-        get() = !prefs.getString(KEY_PIN_HASH, null).isNullOrEmpty() &&
-            !prefs.getString(KEY_PIN_SALT, null).isNullOrEmpty()
+        get() = !prefs.getString(keyPinHash, null).isNullOrEmpty() &&
+            !prefs.getString(keyPinSalt, null).isNullOrEmpty()
 
     /**
      * Strictly enforced: biometric unlock can only be ON when vault lock itself is enabled
      * and the user explicitly enabled biometric unlock.
      */
     val isBiometricEnabled: Boolean
-        get() = isLockEnabled && prefs.getBoolean(KEY_BIOMETRIC_ENABLED, false)
+        get() = isLockEnabled && prefs.getBoolean(keyBiometricEnabled, false)
 
     fun setBiometricEnabled(enabled: Boolean) {
         val effective = enabled && isLockEnabled
-        prefs.edit().putBoolean(KEY_BIOMETRIC_ENABLED, effective).apply()
+        prefs.edit().putBoolean(keyBiometricEnabled, effective).apply()
     }
 
     fun disableLock() {
         prefs.edit()
-            .remove(KEY_PIN_HASH)
-            .remove(KEY_PIN_SALT)
-            .putBoolean(KEY_BIOMETRIC_ENABLED, false)
+            .remove(keyPinHash)
+            .remove(keyPinSalt)
+            .putBoolean(keyBiometricEnabled, false)
             .apply()
     }
 
@@ -94,9 +99,9 @@ class NotesRepository internal constructor(
         val hash = crypto.hashPin(pinChars, salt)
         return try {
             prefs.edit()
-                .putString(KEY_PIN_SALT, NotesCryptoManager.encodeBase64(salt))
-                .putString(KEY_PIN_HASH, NotesCryptoManager.encodeBase64(hash))
-                .putBoolean(KEY_BIOMETRIC_ENABLED, biometricEnabled)
+                .putString(keyPinSalt, NotesCryptoManager.encodeBase64(salt))
+                .putString(keyPinHash, NotesCryptoManager.encodeBase64(hash))
+                .putBoolean(keyBiometricEnabled, biometricEnabled)
                 .apply()
             true
         } finally {
@@ -132,8 +137,8 @@ class NotesRepository internal constructor(
     }
 
     internal fun verifyPinBlocking(pinChars: CharArray): Boolean {
-        val saltStr = prefs.getString(KEY_PIN_SALT, null) ?: return false
-        val hashStr = prefs.getString(KEY_PIN_HASH, null) ?: return false
+        val saltStr = prefs.getString(keyPinSalt, null) ?: return false
+        val hashStr = prefs.getString(keyPinHash, null) ?: return false
         return try {
             val salt = NotesCryptoManager.decodeBase64(saltStr)
             val expectedHash = NotesCryptoManager.decodeBase64(hashStr)
@@ -345,12 +350,6 @@ class NotesRepository internal constructor(
     }
 
     companion object {
-        private const val PREFS_NAME = "calculator_notes_vault_prefs"
-        private const val VAULT_FILE_NAME = "notes_vault.enc"
-        private const val KEY_PIN_HASH = "vault_pin_hash"
-        private const val KEY_PIN_SALT = "vault_pin_salt"
-        private const val KEY_BIOMETRIC_ENABLED = "vault_biometric_enabled"
-
         const val MIN_PIN_LENGTH = 4
         const val MAX_PIN_LENGTH = 8
 
@@ -361,9 +360,14 @@ class NotesRepository internal constructor(
             return instance ?: synchronized(this) {
                 val appCtx = context.applicationContext
                 instance ?: NotesRepository(
-                    prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+                    prefs = appCtx.getSharedPreferences(
+                        InternalVaultCodec.notesPrefsName(),
+                        Context.MODE_PRIVATE
+                    ),
                     crypto = NotesCryptoManager(),
-                    vaultStorage = FileVaultByteStorage(File(appCtx.filesDir, VAULT_FILE_NAME))
+                    vaultStorage = FileVaultByteStorage(
+                        File(appCtx.filesDir, InternalVaultCodec.notesVaultFile())
+                    )
                 ).also { instance = it }
             }
         }

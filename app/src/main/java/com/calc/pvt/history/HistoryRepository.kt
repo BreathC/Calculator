@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.calc.pvt.core.AppExecutors
 import com.calc.pvt.engine.BrandSignatureHelper
+import com.calc.pvt.security.InternalVaultCodec
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -53,8 +54,8 @@ class HistoryRepository internal constructor(
     ): HistoryEntry? {
         if (expression.isBlank() || formattedResult.isBlank() || rawResult.isBlank()) return null
         if (isError || isSignature) return null
-        if (expression == BrandSignatureHelper.TRIGGER_CODE) return null
-        if (formattedResult == BrandSignatureHelper.SIGNATURE_TEXT) return null
+        if (InternalVaultCodec.matchesSignatureTrigger(expression)) return null
+        if (InternalVaultCodec.matchesSignatureText(formattedResult)) return null
         if (formattedResult.equals("Error", ignoreCase = true) ||
             rawResult.equals("Error", ignoreCase = true)
         ) {

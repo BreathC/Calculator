@@ -3,6 +3,7 @@ package com.calc.pvt.converter
 import android.content.Context
 import android.content.SharedPreferences
 import com.calc.pvt.core.AppExecutors
+import com.calc.pvt.security.InternalVaultCodec
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -109,9 +110,15 @@ class CurrencyRateRepository internal constructor(
     }
 
     private fun downloadRatesJson(cancelFlag: AtomicBoolean): String? {
+        return fetchEndpoint(InternalVaultCodec.fxPrimaryUrl(), cancelFlag)
+            ?: fetchEndpoint(InternalVaultCodec.fxFallbackUrl(), cancelFlag)
+    }
+
+    private fun fetchEndpoint(endpoint: String, cancelFlag: AtomicBoolean): String? {
+        if (cancelFlag.get()) return null
         var connection: HttpURLConnection? = null
         return try {
-            val url = URL(FX_ENDPOINT_URL)
+            val url = URL(endpoint)
             connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = TIMEOUT_MS
@@ -202,7 +209,6 @@ class CurrencyRateRepository internal constructor(
         private const val PREFS_NAME = "calculator_fx_rates_prefs"
         private const val KEY_RATES_JSON = "cached_rates_json"
         private const val KEY_LAST_UPDATED_MS = "last_updated_ms"
-        private const val FX_ENDPOINT_URL = "https://open.er-api.com/v6/latest/USD"
         private const val TIMEOUT_MS = 5000
 
         @Volatile

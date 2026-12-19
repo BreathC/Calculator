@@ -2,6 +2,7 @@ package com.calc.pvt.notes
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import com.calc.pvt.security.InternalVaultCodec
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.KeyStore
@@ -33,7 +34,7 @@ class NotesCryptoManager internal constructor(
         val iv = ByteArray(GCM_IV_LENGTH)
         secureRandom.nextBytes(iv)
 
-        val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+        val cipher = Cipher.getInstance(InternalVaultCodec.aesGcmTransformation())
         cipher.init(
             Cipher.ENCRYPT_MODE,
             keyProvider(),
@@ -57,7 +58,7 @@ class NotesCryptoManager internal constructor(
         val iv = payload.copyOfRange(1, 1 + GCM_IV_LENGTH)
         val cipherBytes = payload.copyOfRange(1 + GCM_IV_LENGTH, payload.size)
 
-        val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+        val cipher = Cipher.getInstance(InternalVaultCodec.aesGcmTransformation())
         cipher.init(
             Cipher.DECRYPT_MODE,
             keyProvider(),
@@ -80,7 +81,7 @@ class NotesCryptoManager internal constructor(
     ): ByteArray {
         val spec = PBEKeySpec(pinChars, salt, iterations, PIN_KEY_BITS)
         return try {
-            SecretKeyFactory.getInstance(PBKDF2_ALGORITHM).generateSecret(spec).encoded
+            SecretKeyFactory.getInstance(InternalVaultCodec.pbkdf2Algorithm()).generateSecret(spec).encoded
         } finally {
             spec.clearPassword()
         }
@@ -101,16 +102,11 @@ class NotesCryptoManager internal constructor(
     }
 
     companion object {
-        private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
-        private const val KEY_ALIAS = "calc_notes_vault_aes256_v1"
-        private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
-
         private const val ENVELOPE_VERSION_1: Byte = 0x01
         const val GCM_IV_LENGTH = 12
         private const val GCM_TAG_BITS = 128
         private const val GCM_MIN_TAG_BYTES = 16
 
-        private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
         const val PIN_SALT_BYTES = 16
         const val PIN_KEY_BITS = 256
         const val PBKDF2_ITERATIONS = 100_000
@@ -161,16 +157,18 @@ class NotesCryptoManager internal constructor(
         }
 
         private fun getOrCreateKeyStoreKey(): SecretKey {
-            val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
-            val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+            val provider = InternalVaultCodec.keystoreProvider()
+            val alias = InternalVaultCodec.keystoreAlias()
+            val keyStore = KeyStore.getInstance(provider).apply { load(null) }
+            val existing = keyStore.getKey(alias, null) as? SecretKey
             if (existing != null) return existing
 
             val keyGenerator = KeyGenerator.getInstance(
                 KeyProperties.KEY_ALGORITHM_AES,
-                KEYSTORE_PROVIDER
+                provider
             )
             val spec = KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
+                alias,
                 KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
             )
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)

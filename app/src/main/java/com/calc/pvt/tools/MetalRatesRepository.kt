@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.calc.pvt.converter.CurrencyRateRepository
 import com.calc.pvt.core.AppExecutors
+import com.calc.pvt.security.InternalVaultCodec
 import com.calc.pvt.tools.engine.MetalRatesEngine
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -110,9 +111,9 @@ class MetalRatesRepository internal constructor(
     private fun fetchSpotInrPerGram(cancelFlag: AtomicBoolean): Pair<BigDecimal, BigDecimal>? {
         val usdToInr = currencyRepo?.getSnapshot()?.ratesUsd?.get("INR")
             ?: BigDecimal("85.40")
-        val xauUsd = fetchSpotPriceUsd(XAU_URL, cancelFlag) ?: return null
+        val xauUsd = fetchSpotPriceUsd(InternalVaultCodec.metalXauUrl(), cancelFlag) ?: return null
         if (cancelFlag.get()) return null
-        val xagUsd = fetchSpotPriceUsd(XAG_URL, cancelFlag) ?: return null
+        val xagUsd = fetchSpotPriceUsd(InternalVaultCodec.metalXagUrl(), cancelFlag) ?: return null
         if (cancelFlag.get()) return null
 
         val goldInrGram = xauUsd.multiply(usdToInr, MathContext.DECIMAL128)
@@ -171,8 +172,6 @@ class MetalRatesRepository internal constructor(
         private const val KEY_SILVER_PER_GRAM = "silver_inr_gram"
         private const val KEY_UPDATED_MS = "metal_updated_ms"
 
-        private const val XAU_URL = "https://api.gold-api.com/price/XAU"
-        private const val XAG_URL = "https://api.gold-api.com/price/XAG"
         private const val TIMEOUT_MS = 5000
         private val GRAMS_PER_TROY_OZ = BigDecimal("31.1034768")
 

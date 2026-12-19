@@ -1,0 +1,233 @@
+package com.calc.pvt.security
+
+/**
+ * Pure-Kotlin anti-reverse-engineering string & secret codec using multi-round
+ * rolling XOR, index-dependent bit rotation, and non-contiguous split key fragments.
+ * Decodes in microseconds with zero external or native (.so) dependencies.
+ */
+object InternalVaultCodec {
+
+    // Non-contiguous split key fragments so no single contiguous key sits in classes.dex
+    private fun keyFragmentA(slot: Int): Int = when (slot) {
+        0 -> 0x5A
+        1 -> 0xC3
+        2 -> 0x91
+        3 -> 0x2E
+        4 -> 0x74
+        5 -> 0xB8
+        6 -> 0x1F
+        else -> 0x6D
+    }
+
+    private fun keyFragmentB(slot: Int): Int = when (slot) {
+        0 -> 0x8E
+        1 -> 0x43
+        2 -> 0xD7
+        3 -> 0x19
+        4 -> 0xA2
+        5 -> 0x65
+        6 -> 0xF0
+        else -> 0x3C
+    }
+
+    private fun keyFragmentC(slot: Int): Int = when (slot) {
+        0 -> 0x2B
+        1 -> 0x97
+        2 -> 0x5E
+        3 -> 0xC4
+        4 -> 0x11
+        5 -> 0x86
+        6 -> 0xDA
+        else -> 0x49
+    }
+
+    private fun keyFragmentD(slot: Int): Int = when (slot) {
+        0 -> 0x71
+        1 -> 0x0F
+        2 -> 0xB3
+        3 -> 0x68
+        4 -> 0xE5
+        5 -> 0x34
+        6 -> 0x9C
+        else -> 0x27
+    }
+
+    private val ENC_SIGNATURE_TRIGGER = intArrayOf(0x2D, 0x2A, 0x39, 0xEA, 0xC7, 0x98, 0x9F)
+    private val ENC_SIGNATURE_TEXT = intArrayOf(
+        0xE9, 0xA7, 0x1B, 0x6C, 0x29, 0xE5, 0xA9, 0x4B,
+        0x0C, 0x58, 0x43, 0xFF, 0xD3, 0x1F, 0x3D, 0x22,
+        0x4C, 0x1C
+    )
+
+    private val ENC_FX_PRIMARY_URL = intArrayOf(
+        0x99, 0x16, 0x9A, 0xF4, 0x69, 0x80, 0xF0, 0x6D,
+        0x5C, 0xDC, 0x59, 0x80, 0x20, 0x1F, 0x57, 0xD1,
+        0xC8, 0x65, 0x55, 0x6F, 0x2F, 0x51, 0x18, 0x87,
+        0x6B, 0xB9, 0x1C, 0xA1, 0xEB, 0xD7, 0x57, 0x4A,
+        0x9A, 0xD3, 0x88, 0xD1, 0x4D
+    )
+    private val ENC_FX_FALLBACK_URL = intArrayOf(
+        0x99, 0x16, 0x9A, 0xF4, 0x69, 0x80, 0xF0, 0x6D,
+        0x3C, 0xDC, 0x39, 0x90, 0x07, 0xB8, 0x39, 0xFD,
+        0xC8, 0xF5, 0xD6, 0x82, 0x01, 0x35, 0xA9, 0x58,
+        0x95, 0x6C, 0xB1, 0x01, 0x51, 0xE6, 0x5A, 0x3A,
+        0xC8, 0xCE, 0x64, 0x29, 0xCB, 0xB4, 0x25, 0x45,
+        0x46, 0x48, 0x84, 0xF1, 0x3E, 0x63
+    )
+
+    private val ENC_METAL_XAU_URL = intArrayOf(
+        0x99, 0x16, 0x9A, 0xF4, 0x69, 0x80, 0xF0, 0x6D,
+        0x3C, 0xDC, 0x39, 0x90, 0xFF, 0xDE, 0x43, 0x3D,
+        0xEA, 0xED, 0x93, 0x92, 0x84, 0x49, 0x38, 0x64,
+        0xA5, 0x28, 0x89, 0x01, 0xE7, 0xC6, 0xBA, 0x8D,
+        0x4F, 0x7A
+    )
+    private val ENC_METAL_XAG_URL = intArrayOf(
+        0x99, 0x16, 0x9A, 0xF4, 0x69, 0x80, 0xF0, 0x6D,
+        0x3C, 0xDC, 0x39, 0x90, 0xFF, 0xDE, 0x43, 0x3D,
+        0xEA, 0xED, 0x93, 0x92, 0x84, 0x49, 0x38, 0x64,
+        0xA5, 0x28, 0x89, 0x01, 0xE7, 0xC6, 0xBA, 0x8D,
+        0x4F, 0xB2
+    )
+
+    private val ENC_KEYSTORE_PROVIDER = intArrayOf(
+        0xB7, 0xB7, 0x92, 0xE4, 0x68, 0xD5, 0xA9, 0x25,
+        0xFC, 0x58, 0xE8, 0x02, 0x1F, 0x79, 0x35
+    )
+    private val ENC_KEYSTORE_ALIAS = intArrayOf(
+        0x8B, 0x47, 0x96, 0x7C, 0x7C, 0xB1, 0xC8, 0xD3,
+        0xFC, 0x5D, 0x88, 0x82, 0x17, 0x19, 0x43, 0x22,
+        0xC3, 0xED, 0x56, 0xFA, 0x19, 0xAD, 0x4D, 0x5F,
+        0x6B, 0x78
+    )
+    private val ENC_AES_GCM_TRANSFORMATION = intArrayOf(
+        0xB7, 0x09, 0x09, 0xC2, 0x72, 0x6D, 0x8C, 0x6D,
+        0x4A, 0xAF, 0xC0, 0xC7, 0x0B, 0x3F, 0x4D, 0x9D,
+        0xD7
+    )
+    private val ENC_PBKDF2_ALGORITHM = intArrayOf(
+        0xE9, 0x79, 0x05, 0x15, 0x32, 0xA0, 0xCB, 0xF9,
+        0xED, 0x20, 0x00, 0xC0, 0x17, 0x5F, 0x99, 0xFF,
+        0xF8, 0x93, 0x62, 0xCF
+    )
+
+    private val ENC_NOTES_PREFS_NAME = intArrayOf(
+        0x8B, 0x47, 0x96, 0x7C, 0xF6, 0xB9, 0x09, 0xD3,
+        0x5C, 0xDD, 0x88, 0x80, 0x1F, 0x39, 0x35, 0x72,
+        0xC3, 0xB5, 0x57, 0xC2, 0xCC, 0x23, 0xC7, 0xE6,
+        0x8B, 0x6D, 0xF9, 0xC6
+    )
+    private val ENC_NOTES_VAULT_FILE = intArrayOf(
+        0x85, 0xA7, 0x9A, 0x6C, 0x69, 0xFD, 0x17, 0xC9,
+        0xFD, 0x2E, 0xA1, 0x90, 0x07, 0xFE, 0x39
+    )
+    private val ENC_NOTES_KEY_PIN_HASH = intArrayOf(
+        0x95, 0x47, 0x1A, 0xD4, 0xB6, 0xFD, 0x57, 0xF9,
+        0x4C, 0xB7, 0x01, 0xC7, 0xCF, 0xBE
+    )
+    private val ENC_NOTES_KEY_PIN_SALT = intArrayOf(
+        0x95, 0x47, 0x1A, 0xD4, 0xB6, 0xFD, 0x57, 0xF9,
+        0x4C, 0xB7, 0xE9, 0xC7, 0x2B, 0x39
+    )
+    private val ENC_NOTES_KEY_BIO_ENABLED = intArrayOf(
+        0x95, 0x47, 0x1A, 0xD4, 0xB6, 0xFD, 0x69, 0xF9,
+        0x5C, 0xAE, 0x59, 0x02, 0xD3, 0x9E, 0x39, 0x8C,
+        0xD6, 0xF5, 0x57, 0xBE, 0xCC, 0x4D, 0xA8
+    )
+
+    private val ENC_EXPECTED_PACKAGE_NAME = intArrayOf(
+        0x8B, 0xA7, 0x16, 0xCA, 0x6D, 0xF5, 0xA8, 0xF5,
+        0x48, 0xDC, 0xD1, 0x02
+    )
+
+    // Populated with actual release keystore SHA-256 bytes in Phase 19 release signing setup
+    private val ENC_EXPECTED_RELEASE_CERT_SHA256 = intArrayOf(
+        0x49, 0x5D, 0xA0, 0x7B, 0xC5, 0x68, 0x55, 0x8B,
+        0x26, 0x14, 0x42, 0x0F, 0x98, 0xA3, 0xFB, 0x63,
+        0x18, 0xE2, 0xAF, 0x37, 0x5B, 0x0B, 0xEA, 0xEE,
+        0xFC, 0x24, 0x70, 0x24, 0xAD, 0x0C, 0x29, 0xCF
+    )
+
+    fun signatureTrigger(): String = decodeString(ENC_SIGNATURE_TRIGGER)
+    fun signatureText(): String = decodeString(ENC_SIGNATURE_TEXT)
+
+    fun matchesSignatureTrigger(candidate: String): Boolean {
+        return constantTimeMatchesUtf8(candidate, ENC_SIGNATURE_TRIGGER)
+    }
+
+    fun matchesSignatureText(candidate: String): Boolean {
+        return constantTimeMatchesUtf8(candidate, ENC_SIGNATURE_TEXT)
+    }
+
+    fun fxPrimaryUrl(): String = decodeString(ENC_FX_PRIMARY_URL)
+    fun fxFallbackUrl(): String = decodeString(ENC_FX_FALLBACK_URL)
+    fun metalXauUrl(): String = decodeString(ENC_METAL_XAU_URL)
+    fun metalXagUrl(): String = decodeString(ENC_METAL_XAG_URL)
+
+    fun keystoreProvider(): String = decodeString(ENC_KEYSTORE_PROVIDER)
+    fun keystoreAlias(): String = decodeString(ENC_KEYSTORE_ALIAS)
+    fun aesGcmTransformation(): String = decodeString(ENC_AES_GCM_TRANSFORMATION)
+    fun pbkdf2Algorithm(): String = decodeString(ENC_PBKDF2_ALGORITHM)
+
+    fun notesPrefsName(): String = decodeString(ENC_NOTES_PREFS_NAME)
+    fun notesVaultFile(): String = decodeString(ENC_NOTES_VAULT_FILE)
+    fun notesKeyPinHash(): String = decodeString(ENC_NOTES_KEY_PIN_HASH)
+    fun notesKeyPinSalt(): String = decodeString(ENC_NOTES_KEY_PIN_SALT)
+    fun notesKeyBioEnabled(): String = decodeString(ENC_NOTES_KEY_BIO_ENABLED)
+
+    fun expectedPackageName(): String = decodeString(ENC_EXPECTED_PACKAGE_NAME)
+    fun expectedReleaseCertSha256(): ByteArray = decodeBytes(ENC_EXPECTED_RELEASE_CERT_SHA256)
+
+    fun encodeBytes(raw: ByteArray): IntArray {
+        val out = IntArray(raw.size)
+        for (i in raw.indices) {
+            val b = raw[i].toInt() and 0xFF
+            val k1 = keyFragmentA(i and 7) xor ((i * 37) and 0xFF)
+            val k2 = keyFragmentB((i + 3) and 7) xor ((i * 73 + 19) and 0xFF)
+            val k3 = keyFragmentC((i * 3 + 5) and 7) xor ((keyFragmentD(i and 7) + i * 11) and 0xFF)
+
+            val r1 = b xor k1
+            val s = ((i * 3) % 7) + 1
+            val rot1 = ((r1 shl s) or (r1 ushr (8 - s))) and 0xFF
+            val r2 = (rot1 + k2) and 0xFF
+            out[i] = r2 xor k3
+        }
+        return out
+    }
+
+    fun decodeBytes(encoded: IntArray): ByteArray {
+        val out = ByteArray(encoded.size)
+        for (i in encoded.indices) {
+            val enc = encoded[i] and 0xFF
+            val k1 = keyFragmentA(i and 7) xor ((i * 37) and 0xFF)
+            val k2 = keyFragmentB((i + 3) and 7) xor ((i * 73 + 19) and 0xFF)
+            val k3 = keyFragmentC((i * 3 + 5) and 7) xor ((keyFragmentD(i and 7) + i * 11) and 0xFF)
+
+            val r2 = enc xor k3
+            val rot1 = (r2 - k2) and 0xFF
+            val s = ((i * 3) % 7) + 1
+            val r1 = ((rot1 ushr s) or (rot1 shl (8 - s))) and 0xFF
+            out[i] = (r1 xor k1).toByte()
+        }
+        return out
+    }
+
+    fun decodeString(encoded: IntArray): String {
+        return String(decodeBytes(encoded), Charsets.UTF_8)
+    }
+
+    fun constantTimeMatchesUtf8(candidate: String, encoded: IntArray): Boolean {
+        val candidateBytes = candidate.toByteArray(Charsets.UTF_8)
+        val expectedBytes = decodeBytes(encoded)
+        return constantTimeBytesEqual(candidateBytes, expectedBytes)
+    }
+
+    fun constantTimeBytesEqual(a: ByteArray, b: ByteArray): Boolean {
+        if (a.size != b.size) return false
+        var diff = 0
+        for (i in a.indices) {
+            diff = diff or (a[i].toInt() xor b[i].toInt())
+        }
+        return diff == 0
+    }
+}

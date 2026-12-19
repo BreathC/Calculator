@@ -1,17 +1,22 @@
 package com.calc.pvt.engine
 
+import com.calc.pvt.security.InternalVaultCodec
+
 /**
  * Pure helper detecting the exact creator signature trigger without interfering with
  * normal arithmetic or saving signature triggers to history.
  */
 object BrandSignatureHelper {
 
-    const val TRIGGER_CODE = "2732842"
-    const val SIGNATURE_TEXT = "Powered by BreathC"
+    val TRIGGER_CODE: String
+        get() = InternalVaultCodec.signatureTrigger()
+
+    val SIGNATURE_TEXT: String
+        get() = InternalVaultCodec.signatureText()
 
     sealed class CheckResult {
         data class SignatureMatch(
-            val message: String = SIGNATURE_TEXT,
+            val message: String = InternalVaultCodec.signatureText(),
             val saveToHistory: Boolean = false
         ) : CheckResult()
 
@@ -19,9 +24,9 @@ object BrandSignatureHelper {
     }
 
     fun checkOnEquals(rawExpression: String, isCleanInput: Boolean = true): CheckResult {
-        return if (isCleanInput && rawExpression == TRIGGER_CODE) {
+        return if (isCleanInput && InternalVaultCodec.matchesSignatureTrigger(rawExpression)) {
             CheckResult.SignatureMatch(
-                message = SIGNATURE_TEXT,
+                message = InternalVaultCodec.signatureText(),
                 saveToHistory = false
             )
         } else {
