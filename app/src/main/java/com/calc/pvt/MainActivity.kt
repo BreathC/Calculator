@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -14,6 +15,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.TypedValue
+import android.view.DragEvent
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -32,14 +35,18 @@ import com.calc.pvt.engine.CalculatorEngine
 import com.calc.pvt.engine.EvalResult
 import com.calc.pvt.engine.ExpressionEditor
 import com.calc.pvt.engine.ExpressionInputSanitizer
+import com.calc.pvt.engine.HardwareKeyboardMapper
 import com.calc.pvt.engine.NumberFormatter
 import com.calc.pvt.engine.ResponsiveMetrics
 import com.calc.pvt.engine.ResponsiveMetricsCalculator
 import com.calc.pvt.history.HistoryActivity
 import com.calc.pvt.history.HistoryRepository
+import com.calc.pvt.hub.ToolCategory
+import com.calc.pvt.hub.ToolUsageTracker
 import com.calc.pvt.hub.ToolsHubActivity
 import com.calc.pvt.notes.NotesActivity
 import com.calc.pvt.overlay.FloatingOverlayService
+import com.calc.pvt.settings.SettingsActivity
 import com.calc.pvt.ui.BackspaceKeyDrawable
 import com.calc.pvt.ui.NeuDrawable
 import com.calc.pvt.ui.ObsidianOverflowMenu
@@ -169,8 +176,10 @@ class MainActivity : AppCompatActivity() {
         restoreState(savedInstanceState)
         if (savedInstanceState == null) {
             applyExpandedOverlayIntent(intent)
+            handleLauncherShortcutIntent(intent)
         }
         setupTopBar()
+        setupDisplayDragAndDrop()
         setupUtilityAndMemoryBar()
         setupKeypadListeners()
         setupScientificKeypadListeners()
@@ -195,6 +204,14 @@ class MainActivity : AppCompatActivity() {
             updateAngleModeUi()
             renderExpressionAndPreview(evaluatePreview = rawExpression.isNotEmpty())
         }
+        handleLauncherShortcutIntent(intent)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (event != null && handleHardwareKeyEvent(event)) {
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onResume() {
@@ -533,13 +550,9 @@ class MainActivity : AppCompatActivity() {
     private fun setupTopBar() {
         overflowMenu = ObsidianOverflowMenu(
             context = this,
-            onPaste = { pasteFromClipboard() },
-            onOpenNotesVault = { startActivity(Intent(this, NotesActivity::class.java)) },
-            onToggleGrouping = {
-                prefs.indianGrouping = !prefs.indianGrouping
-                renderExpressionAndPreview(evaluatePreview = !isSignatureShown && previewColorMode != PREVIEW_ERROR)
-            },
-            onClearMemory = { clearMemory() }
+            onOpenNotes = { startActivity(Intent(this, NotesActivity::class.java)) },
+            onOpenHistory = { historyLauncher.launch(Intent(this, HistoryActivity::class.java)) },
+            onOpenSettings = { startActivity(Intent(this, SettingsActivity::class.java)) }
         )
 
         attachTactileFeedback(binding.btnToolsHub)
@@ -559,7 +572,7 @@ class MainActivity : AppCompatActivity() {
 
         attachTactileFeedback(binding.btnOverflowMenu)
         binding.btnOverflowMenu.setOnClickListener { anchor ->
-            overflowMenu.show(anchor, prefs.indianGrouping)
+            overflowMenu.show(anchor)
         }
     }
 
@@ -1302,6 +1315,159 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
+    private fun setupDisplayDragAndDrop() {
+        val startGlobalDrag: (View) -> Boolean = { view ->
+            val dragValue = when {
+                previewColorMode == PREVIEW_NORMAL && lastPreviewText.isNotEmpty() -> lastPreviewText
+                rawExpression.isNotEmpty() -> rawExpression
+                else -> ""
+            }
+            if (dragValue.isEmpty()) {
+                false
+            } else {
+                UiUtils.performHaptic(view)
+                val clip = ClipData.newPlainText("Calculator Result", dragValue)
+                view.startDragAndDrop(
+                    clip,
+                    View.DragShadowBuilder(view),
+                    null,
+                    View.DRAG_FLAG_GLOBAL
+                )
+                true
+            }
+        }
+
+        binding.tvPreview.setOnLongClickListener(startGlobalDrag)
+        binding.tvExpression.setOnLongClickListener(startGlobalDrag)
+
+        binding.displayBasin.setOnDragListener { view, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> {
+                    val desc = event.clipDescription
+                    desc != null && (
+                        desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+                            desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
+                        )
+                }
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    view.alpha = 0.85f
+                    true
+                }
+                DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> {
+                    view.alpha = 1.0f
+                    true
+                }
+                DragEvent.ACTION_DROP -> {
+                    view.alpha = 1.0f
+                    val clip = event.clipData ?: return@setOnDragListener false
+                    if (clip.itemCount == 0) return@setOnDragListener false
+                    val droppedRaw = clip.getItemAt(0).coerceToText(this)?.toString()
+                    val sanitized = ExpressionInputSanitizer.sanitize(droppedRaw)
+                    if (sanitized.isEmpty()) {
+                        showSnackbar(getString(R.string.msg_clipboard_empty))
+                        return@setOnDragListener false
+                    }
+                    rawExpression = sanitized
+                    justCommittedResult = false
+                    isSignatureShown = false
+                    UiUtils.performConfirmHaptic(view)
+                    renderExpressionAndPreview(evaluatePreview = true)
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun handleLauncherShortcutIntent(sourceIntent: Intent?) {
+        val action = sourceIntent?.action ?: return
+        val tracker = ToolUsageTracker.getInstance(this)
+        when (action) {
+            ACTION_SHORTCUT_SCIENTIFIC -> {
+                sourceIntent.action = null
+                tracker.recordOpen(SHORTCUT_ID_SCIENTIFIC)
+                if (!isWideLandscapeActive) {
+                    setScientificMode(enabled = true, animate = false)
+                }
+            }
+            ACTION_SHORTCUT_CONVERTER -> {
+                sourceIntent.action = null
+                tracker.recordOpen(SHORTCUT_ID_CONVERTER)
+                val hubIntent = Intent(this, ToolsHubActivity::class.java).apply {
+                    putExtra(ToolsHubActivity.EXTRA_INITIAL_CATEGORY, ToolCategory.UNIT_CONVERTER.name)
+                }
+                startActivity(hubIntent)
+            }
+            ACTION_SHORTCUT_DAILY_TOOLS -> {
+                sourceIntent.action = null
+                tracker.recordOpen(SHORTCUT_ID_DAILY_TOOLS)
+                val hubIntent = Intent(this, ToolsHubActivity::class.java).apply {
+                    putExtra(ToolsHubActivity.EXTRA_INITIAL_CATEGORY, ToolCategory.DAILY_TOOL.name)
+                }
+                startActivity(hubIntent)
+            }
+            ACTION_SHORTCUT_NOTES -> {
+                sourceIntent.action = null
+                tracker.recordOpen(SHORTCUT_ID_NOTES)
+                startActivity(Intent(this, NotesActivity::class.java))
+            }
+        }
+    }
+
+    private fun handleHardwareKeyEvent(event: KeyEvent): Boolean {
+        return when (val action = HardwareKeyboardMapper.map(event)) {
+            is HardwareKeyboardMapper.KeyboardAction.Digit -> {
+                onDigitPressed(action.digit)
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.Decimal -> {
+                onDecimalPressed()
+                true
+            }
+            is HardwareKeyboardMapper.KeyboardAction.Operator -> {
+                onOperatorPressed(action.op)
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.OpenParen -> {
+                onOpenParenPressed()
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.CloseParen -> {
+                onCloseParenPressed()
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.Percent -> {
+                onPercentPressed()
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.PowerY -> {
+                onPowerYPressed()
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.Equals -> {
+                onEqualsPressed()
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.Backspace -> {
+                performBackspaceStep(fromRepeat = false)
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.ClearAll -> {
+                onAllClearPressed()
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.Copy -> {
+                copyResultToClipboard()
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.Paste -> {
+                pasteFromClipboard()
+                true
+            }
+            HardwareKeyboardMapper.KeyboardAction.None -> false
+        }
+    }
+
     private fun showSnackbar(message: String) {
         mainHandler.removeCallbacks(hideSnackbarRunnable)
         val snackbar = binding.tvSnackbar
@@ -1344,6 +1510,16 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_ANGLE_MODE = "state_angle_mode"
         private const val STATE_SIGNATURE_SHOWN = "state_signature_shown"
         private const val STATE_JUST_COMMITTED = "state_just_committed"
+
+        const val ACTION_SHORTCUT_SCIENTIFIC = "com.calc.pvt.ACTION_SHORTCUT_SCIENTIFIC"
+        const val ACTION_SHORTCUT_CONVERTER = "com.calc.pvt.ACTION_SHORTCUT_CONVERTER"
+        const val ACTION_SHORTCUT_DAILY_TOOLS = "com.calc.pvt.ACTION_SHORTCUT_DAILY_TOOLS"
+        const val ACTION_SHORTCUT_NOTES = "com.calc.pvt.ACTION_SHORTCUT_NOTES"
+
+        private const val SHORTCUT_ID_SCIENTIFIC = "shortcut_scientific"
+        private const val SHORTCUT_ID_CONVERTER = "shortcut_unit_converter"
+        private const val SHORTCUT_ID_DAILY_TOOLS = "shortcut_daily_tools"
+        private const val SHORTCUT_ID_NOTES = "shortcut_notes_vault"
 
         internal fun isWideLandscapePermitted(usableWidthDp: Float, usableHeightDp: Float): Boolean {
             return ResponsiveMetricsCalculator.isWideLandscapePermitted(usableWidthDp, usableHeightDp)

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_tool_percentage"
+        android:shortcutId="shortcut_scientific"
+        android:shortcutLongLabel="@string/shortcut_scientific_long"
+        android:shortcutShortLabel="@string/shortcut_scientific_short">
+        <intent
+            android:action="com.calc.pvt.ACTION_SHORTCUT_SCIENTIFIC"
+            android:targetClass="com.calc.pvt.MainActivity"
+            android:targetPackage="com.calc.pvt" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_swap_vert"
+        android:shortcutId="shortcut_unit_converter"
+        android:shortcutLongLabel="@string/shortcut_converter_long"
+        android:shortcutShortLabel="@string/shortcut_converter_short">
+        <intent
+            android:action="com.calc.pvt.ACTION_SHORTCUT_CONVERTER"
+            android:targetClass="com.calc.pvt.MainActivity"
+            android:targetPackage="com.calc.pvt" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_tools_hub"
+        android:shortcutId="shortcut_daily_tools"
+        android:shortcutLongLabel="@string/shortcut_daily_long"
+        android:shortcutShortLabel="@string/shortcut_daily_short">
+        <intent
+            android:action="com.calc.pvt.ACTION_SHORTCUT_DAILY_TOOLS"
+            android:targetClass="com.calc.pvt.MainActivity"
+            android:targetPackage="com.calc.pvt" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_menu_notes"
+        android:shortcutId="shortcut_notes_vault"
+        android:shortcutLongLabel="@string/shortcut_notes_long"
+        android:shortcutShortLabel="@string/shortcut_notes_short">
+        <intent
+            android:action="com.calc.pvt.ACTION_SHORTCUT_NOTES"
+            android:targetClass="com.calc.pvt.MainActivity"
+            android:targetPackage="com.calc.pvt" />
+    </shortcut>
+</shortcuts>

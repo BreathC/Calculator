@@ -3,66 +3,73 @@ package com.calc.pvt.ui
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import com.calc.pvt.R
 import com.calc.pvt.core.UiUtils
 
 /**
- * Lightweight custom Obsidian-Charcoal overflow menu without Material library bloat.
+ * Custom rounded dark obsidian overflow popup (#151619, zero square corner artifacts)
+ * listing Notes, History, and Settings with pure crisp white (#F5F6FA) vector icons.
  */
 class ObsidianOverflowMenu(
     private val context: Context,
-    private val onPaste: () -> Unit,
-    private val onOpenNotesVault: () -> Unit,
-    private val onToggleGrouping: () -> Unit,
-    private val onClearMemory: () -> Unit
+    private val onOpenNotes: () -> Unit,
+    private val onOpenHistory: () -> Unit,
+    private val onOpenSettings: () -> Unit
 ) {
 
     private var popupWindow: PopupWindow? = null
 
-    fun show(anchor: View, indianGroupingEnabled: Boolean) {
+    fun show(anchor: View) {
         dismiss()
 
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = ContextCompat.getDrawable(context, R.drawable.bg_obsidian_card)
+            background = ContextCompat.getDrawable(context, R.drawable.bg_dialog_obsidian)
             val padV = UiUtils.dpToPx(context, 6f)
             setPadding(0, padV, 0, padV)
-            elevation = UiUtils.dpToPxF(context, 8f)
+            elevation = UiUtils.dpToPxF(context, 10f)
+            clipToOutline = true
         }
 
-        val groupingLabel = if (indianGroupingEnabled) {
-            "Grouping: Indian (10,00,000)"
-        } else {
-            "Grouping: International (1,000,000)"
-        }
+        container.addView(
+            createMenuItem(
+                iconRes = R.drawable.ic_menu_notes,
+                label = context.getString(R.string.menu_notes)
+            ) {
+                dismiss()
+                onOpenNotes()
+            }
+        )
+        container.addView(
+            createMenuItem(
+                iconRes = R.drawable.ic_history,
+                label = context.getString(R.string.menu_history)
+            ) {
+                dismiss()
+                onOpenHistory()
+            }
+        )
+        container.addView(
+            createMenuItem(
+                iconRes = R.drawable.ic_menu_settings,
+                label = context.getString(R.string.menu_settings)
+            ) {
+                dismiss()
+                onOpenSettings()
+            }
+        )
 
-        container.addView(createMenuItem(context.getString(R.string.menu_paste)) {
-            dismiss()
-            onPaste()
-        })
-        container.addView(createMenuItem(context.getString(R.string.menu_notes_vault)) {
-            dismiss()
-            onOpenNotesVault()
-        })
-        container.addView(createMenuItem(groupingLabel) {
-            dismiss()
-            onToggleGrouping()
-        })
-        container.addView(createMenuItem(context.getString(R.string.menu_clear_memory)) {
-            dismiss()
-            onClearMemory()
-        })
-        container.addView(createDivider())
-        container.addView(createInfoItem(context.getString(R.string.menu_about)))
-
-        val widthPx = UiUtils.dpToPx(context, 240f)
+        val widthPx = UiUtils.dpToPx(context, 196f)
         val popup = PopupWindow(
             container,
             widthPx,
@@ -88,17 +95,19 @@ class ObsidianOverflowMenu(
         popupWindow = null
     }
 
-    private fun createMenuItem(label: String, onClick: () -> Unit): TextView {
-        return TextView(context).apply {
-            text = label
-            textSize = 14f
-            setTextColor(ContextCompat.getColor(context, R.color.text_primary))
-            includeFontPadding = false
+    private fun createMenuItem(@DrawableRes iconRes: Int, label: String, onClick: () -> Unit): LinearLayout {
+        val padH = UiUtils.dpToPx(context, 16f)
+        val iconSize = UiUtils.dpToPx(context, 20f)
+        val iconGap = UiUtils.dpToPx(context, 12f)
+
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minHeight = UiUtils.dpToPx(context, 44f)
-            val padH = UiUtils.dpToPx(context, 16f)
+            minimumHeight = UiUtils.dpToPx(context, 46f)
             setPadding(padH, 0, padH, 0)
-            val outValue = android.util.TypedValue()
+            isClickable = true
+            isFocusable = true
+            val outValue = TypedValue()
             if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)) {
                 setBackgroundResource(outValue.resourceId)
             }
@@ -107,31 +116,25 @@ class ObsidianOverflowMenu(
                 onClick()
             }
         }
-    }
 
-    private fun createInfoItem(label: String): TextView {
-        return TextView(context).apply {
-            text = label
-            textSize = 12f
-            setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
-            includeFontPadding = false
-            gravity = Gravity.CENTER_VERTICAL
-            minHeight = UiUtils.dpToPx(context, 36f)
-            val padH = UiUtils.dpToPx(context, 16f)
-            setPadding(padH, 0, padH, 0)
-        }
-    }
-
-    private fun createDivider(): View {
-        return View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                UiUtils.dpToPx(context, 1f)
-            ).apply {
-                val marginH = UiUtils.dpToPx(context, 12f)
-                setMargins(marginH, UiUtils.dpToPx(context, 4f), marginH, UiUtils.dpToPx(context, 4f))
+        val icon = ImageView(context).apply {
+            setImageResource(iconRes)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
+                marginEnd = iconGap
             }
-            setBackgroundColor(ContextCompat.getColor(context, R.color.neu_stroke_subtle))
         }
+
+        val text = TextView(context).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(ContextCompat.getColor(context, R.color.text_primary))
+            includeFontPadding = false
+            maxLines = 1
+        }
+
+        row.addView(icon)
+        row.addView(text)
+        return row
     }
 }

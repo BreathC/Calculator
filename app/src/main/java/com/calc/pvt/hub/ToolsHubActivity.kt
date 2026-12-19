@@ -89,6 +89,15 @@ class ToolsHubActivity : AppCompatActivity() {
                 ToolCategory.DAILY_TOOL
             }
             currentQuery = savedInstanceState.getString(STATE_QUERY, "")
+        } else {
+            val requestedCategory = intent.getStringExtra(EXTRA_INITIAL_CATEGORY)
+            if (!requestedCategory.isNullOrEmpty()) {
+                activeCategory = try {
+                    ToolCategory.valueOf(requestedCategory)
+                } catch (_: IllegalArgumentException) {
+                    ToolCategory.DAILY_TOOL
+                }
+            }
         }
 
         setupTopBar()
@@ -304,6 +313,8 @@ class ToolsHubActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val EXTRA_INITIAL_CATEGORY = "extra_hub_initial_category"
+
         private const val STATE_CATEGORY = "state_hub_category"
         private const val STATE_QUERY = "state_hub_query"
 

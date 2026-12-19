@@ -75,11 +75,19 @@
     <string name="msg_sci_on">Scientific mode enabled</string>
     <string name="msg_sci_off">Scientific mode off</string>
     <string name="msg_wide_sci_active">Scientific keys are expanded in wide layout</string>
-    <string name="menu_paste">Paste expression</string>
-    <string name="menu_notes_vault">Notes Vault</string>
-    <string name="menu_toggle_grouping">Toggle Indian grouping</string>
-    <string name="menu_clear_memory">Clear memory</string>
-    <string name="menu_about">Calculator v0.01</string>
+    <string name="menu_notes">Notes</string>
+    <string name="menu_history">History</string>
+    <string name="menu_settings">Settings</string>
+
+    <!-- Static Launcher Shortcuts -->
+    <string name="shortcut_scientific_short">Scientific</string>
+    <string name="shortcut_scientific_long">Scientific Mode</string>
+    <string name="shortcut_converter_short">Converter</string>
+    <string name="shortcut_converter_long">Unit Converter</string>
+    <string name="shortcut_daily_short">Daily Tools</string>
+    <string name="shortcut_daily_long">Daily Tools</string>
+    <string name="shortcut_notes_short">Notes</string>
+    <string name="shortcut_notes_long">Encrypted Notes</string>
 
     <!-- History Screen -->
     <string name="cd_history">History</string>
