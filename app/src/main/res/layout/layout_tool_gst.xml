@@ -192,22 +192,45 @@
         android:textColorHint="@color/text_secondary"
         android:textSize="15sp" />
 
-    <!-- Quick Link to Profit / Margin -->
-    <androidx.appcompat.widget.AppCompatTextView
-        android:id="@+id/btnOpenProfitFromGst"
-        android:layout_width="wrap_content"
-        android:layout_height="36dp"
-        android:layout_gravity="end"
+    <!-- Quick Links to Profit / Margin & Metal Rates -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:background="@drawable/bg_memory_pill"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
-        android:text="Profit &amp; Margin →"
-        android:textColor="@color/accent_equals"
-        android:textSize="12sp"
-        android:textStyle="bold" />
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/btnOpenMetalRatesFromGst"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_memory_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="Gold &amp; Silver →"
+            android:textColor="@color/accent_equals"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/btnOpenProfitFromGst"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_memory_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="Profit &amp; Margin →"
+            android:textColor="@color/accent_equals"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </LinearLayout>

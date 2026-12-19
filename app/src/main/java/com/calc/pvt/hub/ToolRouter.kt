@@ -4,12 +4,17 @@ import android.content.Context
 import android.content.Intent
 import com.calc.pvt.converter.UnitConversionEngine
 import com.calc.pvt.converter.UnitConverterActivity
+import com.calc.pvt.tools.AgeDateActivity
+import com.calc.pvt.tools.BmiActivity
 import com.calc.pvt.tools.DiscountActivity
 import com.calc.pvt.tools.EmiActivity
+import com.calc.pvt.tools.FuelCostActivity
 import com.calc.pvt.tools.GstActivity
+import com.calc.pvt.tools.MetalRatesActivity
 import com.calc.pvt.tools.PercentageActivity
 import com.calc.pvt.tools.ProfitMarginActivity
 import com.calc.pvt.tools.SipFdActivity
+import com.calc.pvt.tools.TipSplitActivity
 
 /**
  * Explicit router dispatching all 12 Daily Tools and 16 Unit Converters while recording
@@ -90,6 +95,36 @@ object ToolRouter {
             "tool_profit_margin" -> {
                 context.startActivity(Intent(context, ProfitMarginActivity::class.java))
                 return DispatchResult.Ready(tool, "tool:profit_margin")
+            }
+            ToolRegistry.TOOL_BMI -> {
+                context.startActivity(Intent(context, BmiActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:bmi")
+            }
+            ToolRegistry.TOOL_DATE_DIFF -> {
+                val intent = Intent(context, AgeDateActivity::class.java).apply {
+                    putExtra(AgeDateActivity.EXTRA_INITIAL_TAB, AgeDateActivity.TAB_DATE_DIFF)
+                }
+                context.startActivity(intent)
+                return DispatchResult.Ready(tool, "tool:date_diff")
+            }
+            ToolRegistry.TOOL_AGE -> {
+                val intent = Intent(context, AgeDateActivity::class.java).apply {
+                    putExtra(AgeDateActivity.EXTRA_INITIAL_TAB, AgeDateActivity.TAB_AGE)
+                }
+                context.startActivity(intent)
+                return DispatchResult.Ready(tool, "tool:age")
+            }
+            ToolRegistry.TOOL_TIP -> {
+                context.startActivity(Intent(context, TipSplitActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:tip")
+            }
+            ToolRegistry.TOOL_FUEL -> {
+                context.startActivity(Intent(context, FuelCostActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:fuel")
+            }
+            "tool_metal_rates" -> {
+                context.startActivity(Intent(context, MetalRatesActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:metal_rates")
             }
         }
         val routeKey = when (tool.id) {

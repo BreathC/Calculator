@@ -86,6 +86,36 @@
             android:theme="@style/Theme.Calculator"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
+        <activity
+            android:name=".tools.MetalRatesActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".tools.AgeDateActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".tools.BmiActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".tools.TipSplitActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".tools.FuelCostActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
     </application>
 
 </manifest>

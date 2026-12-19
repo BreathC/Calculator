@@ -92,6 +92,11 @@ class GstActivity : BaseDailyToolActivity() {
             }
         })
 
+        contentBinding.btnOpenMetalRatesFromGst.setOnClickListener {
+            UiUtils.performHaptic(it)
+            startActivity(Intent(this, MetalRatesActivity::class.java))
+        }
+
         contentBinding.btnOpenProfitFromGst.setOnClickListener {
             UiUtils.performHaptic(it)
             startActivity(Intent(this, ProfitMarginActivity::class.java))

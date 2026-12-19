@@ -14,4 +14,12 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+
+    <style name="Theme.Calculator.DatePicker" parent="android:Theme.Material.Dialog">
+        <item name="android:colorAccent">@color/accent_operator</item>
+        <item name="android:colorPrimary">@color/accent_operator</item>
+        <item name="android:windowBackground">@color/surface_card</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+    </style>
 </resources>
