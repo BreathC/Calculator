@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +17,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
 import com.calc.pvt.core.PreferencesStore
 import com.calc.pvt.core.UiUtils
@@ -27,15 +29,18 @@ import com.calc.pvt.engine.EvalResult
 import com.calc.pvt.engine.ExpressionEditor
 import com.calc.pvt.engine.ExpressionInputSanitizer
 import com.calc.pvt.engine.NumberFormatter
+import com.calc.pvt.engine.ResponsiveMetrics
+import com.calc.pvt.engine.ResponsiveMetricsCalculator
 import com.calc.pvt.ui.BackspaceKeyDrawable
 import com.calc.pvt.ui.NeuDrawable
 import com.calc.pvt.ui.ObsidianOverflowMenu
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.math.abs
 
 /**
- * Primary Calculator Activity supporting Basic mode, Portrait Scientific tray,
- * wide-screen (>= 580dp usable width & width > height) Landscape Scientific layout,
+ * Primary Calculator Activity with Unified 4-Tier Window-Bounds Responsive Engine,
+ * dynamic WindowInsets handling, Portrait Scientific tray, w600dp-land wide layout,
  * and Predictive Back navigation.
  */
 class MainActivity : AppCompatActivity() {
@@ -69,6 +74,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var invActiveDrawable: NeuDrawable
     private lateinit var degActiveDrawable: NeuDrawable
     private lateinit var radActiveDrawable: NeuDrawable
+
+    private var lastMeasuredRootWidthPx: Int = -1
+    private var lastMeasuredRootHeightPx: Int = -1
+    private var lastAppliedUsableWidthPx: Int = -1
+    private var lastAppliedUsableHeightPx: Int = -1
+    private var lastAppliedSciMode: Boolean? = null
+    private var lastAppliedFontScale: Float = -1f
+    private var lastAppliedBasicCornerDp: Float = -1f
+    private var lastAppliedSciCornerDp: Float = -1f
+
+    private lateinit var numberKeys: List<AppCompatTextView>
+    private lateinit var functionKeys: List<AppCompatTextView>
+    private lateinit var operatorKeys: List<AppCompatTextView>
+    private lateinit var standardSciKeys: List<AppCompatTextView>
+    private lateinit var allSciKeys: List<AppCompatTextView>
+    private lateinit var memoryPillViews: List<AppCompatTextView>
 
     private val scientificBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -112,21 +133,17 @@ class MainActivity : AppCompatActivity() {
         prefs = PreferencesStore.getInstance(this)
         onBackPressedDispatcher.addCallback(this, scientificBackCallback)
 
-        UiUtils.applySystemBarInsets(binding.rootCanvas) { left, top, right, bottom ->
-            applyAntiSquishLayoutGuard(horizontalInsetPx = left + right, verticalInsetPx = top + bottom)
-        }
-
         cacheThemeColors()
+        collectKeyGroups()
         restoreState(savedInstanceState)
         setupTopBar()
         setupUtilityAndMemoryBar()
-        setupKeypadAppearance()
-        setupScientificKeypadAppearance()
         setupKeypadListeners()
         setupScientificKeypadListeners()
+        setupResponsiveListeners()
 
-        applyAntiSquishLayoutGuard()
         updateMemoryIndicators()
+        applyResponsiveWindowMetrics(force = true)
         applyScientificTrayState(animate = false)
         updateInvModeUi()
         updateAngleModeUi()
@@ -139,9 +156,19 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
-        applyAntiSquishLayoutGuard()
+        applyResponsiveWindowMetrics(force = true)
         updateMemoryIndicators()
         renderExpressionAndPreview(evaluatePreview = !isSignatureShown && previewColorMode != PREVIEW_ERROR)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyResponsiveWindowMetrics(force = true)
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        applyResponsiveWindowMetrics(force = true)
     }
 
     override fun onPause() {
@@ -179,6 +206,26 @@ class MainActivity : AppCompatActivity() {
         colorDangerCrimson = ContextCompat.getColor(this, R.color.danger_crimson)
     }
 
+    private fun collectKeyGroups() {
+        numberKeys = listOf(
+            binding.btn7, binding.btn8, binding.btn9,
+            binding.btn4, binding.btn5, binding.btn6,
+            binding.btn1, binding.btn2, binding.btn3,
+            binding.btn00, binding.btn0, binding.btnDot
+        )
+        functionKeys = listOf(binding.btnAc, binding.btnSciToggle, binding.btnPercent)
+        operatorKeys = listOf(binding.btnDiv, binding.btnMul, binding.btnSub, binding.btnAdd)
+        standardSciKeys = listOf(
+            binding.btnSin, binding.btnCos, binding.btnTan,
+            binding.btnLn, binding.btnLog, binding.btnReciprocal,
+            binding.btnPow2, binding.btnSqrt,
+            binding.btnLParen, binding.btnRParen, binding.btnPowY,
+            binding.btnPi, binding.btnEuler, binding.btnFactorial
+        )
+        allSciKeys = standardSciKeys + listOf(binding.btnDegRad, binding.btnInv)
+        memoryPillViews = listOf(binding.btnMc, binding.btnMr, binding.btnMPlus, binding.btnMMinus)
+    }
+
     private fun restoreState(savedInstanceState: Bundle?) {
         if (savedInstanceState == null) {
             angleMode = if (prefs.defaultAngleMode == PreferencesStore.ANGLE_RAD) {
@@ -203,30 +250,236 @@ class MainActivity : AppCompatActivity() {
         justCommittedResult = savedInstanceState.getBoolean(STATE_JUST_COMMITTED, false)
     }
 
-    private fun applyAntiSquishLayoutGuard(
-        horizontalInsetPx: Int = 0,
-        verticalInsetPx: Int = 0
-    ) {
-        val density = resources.displayMetrics.density.coerceAtLeast(1f)
-        val cfg = resources.configuration
-        val rootW = binding.rootCanvas.width
-        val rootH = binding.rootCanvas.height
-        val usableWidthDp = if (rootW > 0) {
-            (rootW - horizontalInsetPx) / density
-        } else {
-            cfg.screenWidthDp.toFloat()
-        }
-        val usableHeightDp = if (rootH > 0) {
-            (rootH - verticalInsetPx) / density
-        } else {
-            cfg.screenHeightDp.toFloat()
+    private fun setupResponsiveListeners() {
+        UiUtils.applySystemBarInsets(binding.rootCanvas) { _, _, _, _ ->
+            applyResponsiveWindowMetrics(force = true)
         }
 
-        val widePermitted = isWideLandscapePermitted(usableWidthDp, usableHeightDp)
+        binding.rootCanvas.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val w = right - left
+            val h = bottom - top
+            if (w <= 0 || h <= 0) return@addOnLayoutChangeListener
+            if (abs(w - lastMeasuredRootWidthPx) >= LAYOUT_DELTA_THRESHOLD_PX ||
+                abs(h - lastMeasuredRootHeightPx) >= LAYOUT_DELTA_THRESHOLD_PX
+            ) {
+                lastMeasuredRootWidthPx = w
+                lastMeasuredRootHeightPx = h
+                applyResponsiveWindowMetrics(force = false)
+            }
+        }
+    }
+
+    private fun applyResponsiveWindowMetrics(force: Boolean = false) {
+        val root = binding.rootCanvas
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val systemFontScale = resources.configuration.fontScale
+
+        val usableWidthPx: Int
+        val usableHeightPx: Int
+        if (root.width > 0 && root.height > 0) {
+            usableWidthPx = (root.width - root.paddingLeft - root.paddingRight).coerceAtLeast(1)
+            usableHeightPx = (root.height - root.paddingTop - root.paddingBottom).coerceAtLeast(1)
+        } else {
+            usableWidthPx = (resources.configuration.screenWidthDp * density).toInt().coerceAtLeast(1)
+            usableHeightPx = (resources.configuration.screenHeightDp * density).toInt().coerceAtLeast(1)
+        }
+
+        if (!force &&
+            abs(usableWidthPx - lastAppliedUsableWidthPx) < LAYOUT_DELTA_THRESHOLD_PX &&
+            abs(usableHeightPx - lastAppliedUsableHeightPx) < LAYOUT_DELTA_THRESHOLD_PX &&
+            lastAppliedSciMode == isScientificMode &&
+            lastAppliedFontScale == systemFontScale
+        ) {
+            return
+        }
+
+        lastAppliedUsableWidthPx = usableWidthPx
+        lastAppliedUsableHeightPx = usableHeightPx
+        lastAppliedSciMode = isScientificMode
+        lastAppliedFontScale = systemFontScale
+
+        val metrics = ResponsiveMetricsCalculator.calculate(
+            usableWidthDp = usableWidthPx / density,
+            usableHeightDp = usableHeightPx / density,
+            isScientificExpanded = isScientificMode,
+            systemFontScale = systemFontScale
+        )
+
+        applyMetricsToViews(metrics)
+    }
+
+    private fun applyMetricsToViews(metrics: ResponsiveMetrics) {
         val sidePanel = binding.sciWidePanel
-        isWideLandscapeActive = sidePanel != null && widePermitted
-        sidePanel?.visibility = if (widePermitted) View.VISIBLE else View.GONE
+        isWideLandscapeActive = sidePanel != null && metrics.wideLandscapeAllowed
+        sidePanel?.visibility = if (metrics.wideLandscapeAllowed) View.VISIBLE else View.GONE
         updateScientificBackCallbackState()
+
+        val padH = UiUtils.dpToPx(this, metrics.containerPaddingHDp)
+        val padBottom = UiUtils.dpToPx(this, metrics.containerPaddingBottomDp)
+        binding.mainVerticalLayout.setPadding(padH, 0, padH, padBottom)
+
+        // Top Bar
+        val topBarH = UiUtils.dpToPx(this, metrics.topBarHeightDp)
+        binding.topActionBar.layoutParams = binding.topActionBar.layoutParams.apply { height = topBarH }
+        val topIconPad = UiUtils.dpToPx(this, metrics.topBarIconPaddingDp)
+        val topTouchW = UiUtils.dpToPx(this, metrics.topBarHeightDp.coerceAtLeast(36f))
+        listOf(binding.btnToolsHub, binding.btnFloatingCalc, binding.btnOverflowMenu).forEach { btn ->
+            btn.layoutParams = btn.layoutParams.apply {
+                width = topTouchW
+                height = topBarH
+            }
+            btn.setPadding(topIconPad, topIconPad, topIconPad, topIconPad)
+        }
+
+        // Display Basin
+        binding.displayBasin.minimumHeight = UiUtils.dpToPx(this, metrics.displayMinHeightDp)
+        (binding.displayBasin.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = metrics.displayWeight
+            binding.displayBasin.layoutParams = lp
+        }
+        val dispPadH = UiUtils.dpToPx(this, metrics.displayPadHDp)
+        val dispPadV = UiUtils.dpToPx(this, metrics.displayPadVDp)
+        binding.displayBasin.setPadding(dispPadH, dispPadV, dispPadH, dispPadV)
+
+        binding.tvExpression.includeFontPadding = false
+        binding.tvExpression.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.expressionTextSp)
+        binding.tvPreview.includeFontPadding = false
+        binding.tvPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.previewTextSp)
+        (binding.tvPreview.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.topMargin = UiUtils.dpToPx(this, metrics.previewMarginTopDp)
+            binding.tvPreview.layoutParams = lp
+        }
+
+        // Utility & Memory Bar
+        val memBarH = UiUtils.dpToPx(this, metrics.memoryBarHeightDp)
+        (binding.utilityMemoryBar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.height = memBarH
+            lp.topMargin = UiUtils.dpToPx(this, metrics.memoryBarMarginTopDp)
+            lp.bottomMargin = UiUtils.dpToPx(this, metrics.memoryBarMarginBottomDp)
+            binding.utilityMemoryBar.layoutParams = lp
+        }
+
+        val pillW = UiUtils.dpToPx(this, metrics.memoryPillWidthDp)
+        val pillH = UiUtils.dpToPx(this, metrics.memoryPillHeightDp)
+        val pillGap = UiUtils.dpToPx(this, metrics.memoryPillMarginEndDp)
+        memoryPillViews.forEachIndexed { index, pill ->
+            (pill.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.width = pillW
+                lp.height = pillH
+                lp.marginEnd = if (index < memoryPillViews.lastIndex || isWideLandscapeActive) pillGap else 0
+                pill.layoutParams = lp
+            }
+            pill.setPadding(0, 0, 0, 0)
+            pill.includeFontPadding = false
+            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.memoryTextSp)
+        }
+
+        val utilIconH = memBarH
+        val copyW = UiUtils.dpToPx(this, metrics.memoryBarHeightDp.coerceAtLeast(36f))
+        val backW = UiUtils.dpToPx(this, (metrics.memoryBarHeightDp + 4f).coerceAtLeast(40f))
+        val copyPad = UiUtils.dpToPx(this, (metrics.memoryBarHeightDp * 0.24f).coerceIn(6f, 11f))
+        val backPad = UiUtils.dpToPx(this, (metrics.memoryBarHeightDp * 0.18f).coerceIn(4f, 8f))
+        binding.btnCopy.layoutParams = binding.btnCopy.layoutParams.apply {
+            width = copyW
+            height = utilIconH
+        }
+        binding.btnCopy.setPadding(copyPad, copyPad, copyPad, copyPad)
+        binding.btnBackspace.layoutParams = binding.btnBackspace.layoutParams.apply {
+            width = backW
+            height = utilIconH
+        }
+        binding.btnBackspace.setPadding(backPad, backPad, backPad, backPad)
+
+        // Scientific Tray & Keys
+        binding.scientificTray?.let { tray ->
+            (tray.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.weight = metrics.sciTrayWeight
+                tray.layoutParams = lp
+            }
+        }
+        val sciMargin = UiUtils.dpToPx(this, metrics.sciKeyMarginDp)
+        allSciKeys.forEach { key ->
+            (key.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.setMargins(sciMargin, sciMargin, sciMargin, sciMargin)
+                key.layoutParams = lp
+            }
+            key.setPadding(0, 0, 0, 0)
+            key.includeFontPadding = false
+            val textSp = if (key === binding.btnDegRad || key === binding.btnInv) {
+                (metrics.sciKeyTextSp - 1.5f).coerceAtLeast(9.5f)
+            } else {
+                metrics.sciKeyTextSp
+            }
+            key.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
+        }
+        if (isWideLandscapeActive) {
+            (binding.btnDegRad.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.width = UiUtils.dpToPx(this, (metrics.memoryPillWidthDp + 10f))
+                lp.height = pillH
+                lp.setMargins(pillGap, 0, 0, 0)
+                binding.btnDegRad.layoutParams = lp
+            }
+        }
+
+        // Basic Keypad & Keys
+        (binding.basicKeypad.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.weight = metrics.basicKeypadWeight
+            binding.basicKeypad.layoutParams = lp
+        }
+        val basicMargin = UiUtils.dpToPx(this, metrics.basicKeyMarginDp)
+        applyBasicKeyStyle(numberKeys, basicMargin, metrics.basicKeyNumberTextSp)
+        applyBasicKeyStyle(functionKeys, basicMargin, metrics.basicKeyFunctionTextSp)
+        applyBasicKeyStyle(operatorKeys, basicMargin, metrics.basicKeyOperatorTextSp)
+        applyBasicKeyStyle(listOf(binding.btnEquals), basicMargin, metrics.basicKeyEqualsTextSp)
+
+        applyKeyBackgroundsIfNeeded(metrics.basicKeyCornerRadiusDp, metrics.sciKeyCornerRadiusDp)
+    }
+
+    private fun applyBasicKeyStyle(
+        keys: List<AppCompatTextView>,
+        marginPx: Int,
+        textSizeSp: Float
+    ) {
+        keys.forEach { key ->
+            (key.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.setMargins(marginPx, marginPx, marginPx, marginPx)
+                key.layoutParams = lp
+            }
+            key.setPadding(0, 0, 0, 0)
+            key.includeFontPadding = false
+            key.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+        }
+    }
+
+    private fun applyKeyBackgroundsIfNeeded(basicCornerDp: Float, sciCornerDp: Float) {
+        if (lastAppliedBasicCornerDp != basicCornerDp) {
+            lastAppliedBasicCornerDp = basicCornerDp
+            numberKeys.forEach { it.background = NeuDrawable.createNumberKey(this, cornerRadiusDp = basicCornerDp) }
+            functionKeys.forEach { it.background = NeuDrawable.createFunctionKey(this, cornerRadiusDp = basicCornerDp) }
+            operatorKeys.forEach { it.background = NeuDrawable.createOperatorKey(this, cornerRadiusDp = basicCornerDp) }
+            binding.btnEquals.background = NeuDrawable.createEqualsKey(this, cornerRadiusDp = basicCornerDp)
+        }
+
+        if (lastAppliedSciCornerDp != sciCornerDp) {
+            lastAppliedSciCornerDp = sciCornerDp
+            standardSciKeys.forEach {
+                it.background = NeuDrawable.createFunctionKey(this, cornerRadiusDp = sciCornerDp)
+            }
+            invInactiveDrawable = NeuDrawable.createFunctionKey(this, cornerRadiusDp = sciCornerDp)
+            invActiveDrawable = NeuDrawable.createOperatorKey(this, cornerRadiusDp = sciCornerDp)
+            degActiveDrawable = NeuDrawable(
+                fillColor = ContextCompat.getColor(this, R.color.key_function),
+                cornerRadiusPx = UiUtils.dpToPxF(this, sciCornerDp),
+                elevationPx = UiUtils.dpToPxF(this, 4f),
+                highlightColor = ContextCompat.getColor(this, R.color.neu_highlight),
+                shadowColor = ContextCompat.getColor(this, R.color.neu_shadow),
+                strokeColor = ContextCompat.getColor(this, R.color.accent_operator),
+                strokeWidthPx = UiUtils.dpToPxF(this, 1f)
+            )
+            radActiveDrawable = NeuDrawable.createOperatorKey(this, cornerRadiusDp = sciCornerDp)
+            updateInvModeUi()
+            updateAngleModeUi()
+        }
     }
 
     private fun updateScientificBackCallbackState() {
@@ -323,61 +576,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupKeypadAppearance() {
-        val numberKeys = listOf(
-            binding.btn7, binding.btn8, binding.btn9,
-            binding.btn4, binding.btn5, binding.btn6,
-            binding.btn1, binding.btn2, binding.btn3,
-            binding.btn00, binding.btn0, binding.btnDot
-        )
-        numberKeys.forEach { key ->
-            key.background = NeuDrawable.createNumberKey(this)
-        }
-
-        val functionKeys = listOf(
-            binding.btnAc, binding.btnSciToggle, binding.btnPercent
-        )
-        functionKeys.forEach { key ->
-            key.background = NeuDrawable.createFunctionKey(this)
-        }
-
-        val operatorKeys = listOf(
-            binding.btnDiv, binding.btnMul, binding.btnSub, binding.btnAdd
-        )
-        operatorKeys.forEach { key ->
-            key.background = NeuDrawable.createOperatorKey(this)
-        }
-
-        binding.btnEquals.background = NeuDrawable.createEqualsKey(this)
-    }
-
-    private fun setupScientificKeypadAppearance() {
-        val sciCorner = 14f
-        val standardSciKeys = listOf(
-            binding.btnSin, binding.btnCos, binding.btnTan,
-            binding.btnLn, binding.btnLog, binding.btnReciprocal,
-            binding.btnPow2, binding.btnSqrt,
-            binding.btnLParen, binding.btnRParen, binding.btnPowY,
-            binding.btnPi, binding.btnEuler, binding.btnFactorial
-        )
-        standardSciKeys.forEach { key ->
-            key.background = NeuDrawable.createFunctionKey(this, cornerRadiusDp = sciCorner)
-        }
-
-        invInactiveDrawable = NeuDrawable.createFunctionKey(this, cornerRadiusDp = sciCorner)
-        invActiveDrawable = NeuDrawable.createOperatorKey(this, cornerRadiusDp = sciCorner)
-        degActiveDrawable = NeuDrawable(
-            fillColor = ContextCompat.getColor(this, R.color.key_function),
-            cornerRadiusPx = UiUtils.dpToPxF(this, sciCorner),
-            elevationPx = UiUtils.dpToPxF(this, 4f),
-            highlightColor = ContextCompat.getColor(this, R.color.neu_highlight),
-            shadowColor = ContextCompat.getColor(this, R.color.neu_shadow),
-            strokeColor = ContextCompat.getColor(this, R.color.accent_operator),
-            strokeWidthPx = UiUtils.dpToPxF(this, 1f)
-        )
-        radActiveDrawable = NeuDrawable.createOperatorKey(this, cornerRadiusDp = sciCorner)
-    }
-
     private fun setupKeypadListeners() {
         val digitMap = mapOf(
             binding.btn0 to "0",
@@ -435,7 +633,6 @@ class MainActivity : AppCompatActivity() {
         binding.btnDegRad.setOnClickListener {
             angleMode = if (angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
             updateAngleModeUi()
-            // Re-evaluate current expression immediately with zero stale cache
             if (!isSignatureShown && rawExpression.isNotEmpty()) {
                 renderExpressionAndPreview(evaluatePreview = true)
             }
@@ -510,26 +707,13 @@ class MainActivity : AppCompatActivity() {
         if (isScientificMode == enabled) return
         isScientificMode = enabled
         updateScientificBackCallbackState()
+        applyResponsiveWindowMetrics(force = true)
         applyScientificTrayState(animate = animate)
     }
 
     private fun applyScientificTrayState(animate: Boolean) {
         updateScientificToggleAppearance()
         val tray = binding.scientificTray ?: return
-
-        val displayLp = binding.displayBasin.layoutParams as? LinearLayout.LayoutParams
-        val basicLp = binding.basicKeypad.layoutParams as? LinearLayout.LayoutParams
-        if (displayLp != null && basicLp != null) {
-            displayLp.weight = if (isScientificMode) 0.85f else 1.15f
-            basicLp.weight = if (isScientificMode) 2.15f else 2.55f
-            binding.displayBasin.layoutParams = displayLp
-            binding.basicKeypad.layoutParams = basicLp
-        }
-
-        binding.tvExpression.setTextSize(
-            TypedValue.COMPLEX_UNIT_SP,
-            if (isScientificMode) 33f else 40f
-        )
 
         tray.animate().cancel()
         if (isScientificMode) {
@@ -1006,7 +1190,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val MIN_WIDE_LANDSCAPE_DP = 580f
+        private const val LAYOUT_DELTA_THRESHOLD_PX = 4
         private const val PRESS_SCALE = 0.94f
         private const val RELEASE_ANIM_MS = 90L
         private const val BACKSPACE_INITIAL_DELAY_MS = 360L
@@ -1027,7 +1211,7 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_JUST_COMMITTED = "state_just_committed"
 
         internal fun isWideLandscapePermitted(usableWidthDp: Float, usableHeightDp: Float): Boolean {
-            return usableWidthDp >= MIN_WIDE_LANDSCAPE_DP && usableWidthDp > usableHeightDp
+            return ResponsiveMetricsCalculator.isWideLandscapePermitted(usableWidthDp, usableHeightDp)
         }
     }
 }
