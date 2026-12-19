@@ -55,9 +55,42 @@ class ExpressionEditorTest {
     @Test
     fun backspace_deletesFunctionTokensAtomically() {
         assertEquals("2+", ExpressionEditor.backspace("2+sin("))
+        assertEquals("2+", ExpressionEditor.backspace("2+e^("))
+        assertEquals("2+", ExpressionEditor.backspace("2+10^("))
+        assertEquals("2+", ExpressionEditor.backspace("2+√("))
+        assertEquals("2+", ExpressionEditor.backspace("2+∛("))
         assertEquals("", ExpressionEditor.backspace("sqrt("))
         assertEquals("12", ExpressionEditor.backspace("123"))
         assertEquals("", ExpressionEditor.backspace(""))
+    }
+
+    @Test
+    fun scientificEditingAndAntiSquishGuard() {
+        var expr = ""
+        expr = ExpressionEditor.appendFunction(expr, "sin(", justCommittedResult = false)
+        expr = ExpressionEditor.appendDigit(expr, "30", justCommittedResult = false)
+        expr = ExpressionEditor.appendCloseParen(expr)
+        assertEquals("sin(30)", expr)
+        // Extra closing paren is ignored when already balanced
+        assertEquals("sin(30)", ExpressionEditor.appendCloseParen(expr))
+
+        expr = ExpressionEditor.appendPostfix(expr, "²")
+        assertEquals("sin(30)²", expr)
+
+        expr = ExpressionEditor.appendPowerY(expr)
+        assertEquals("sin(30)²^", expr)
+
+        expr = ExpressionEditor.appendConstant(expr, "π", justCommittedResult = false)
+        assertEquals("sin(30)²^π", expr)
+
+        // Anti-squish guard: reject split-screen (412x380), freeform (300x290), portrait (412x915), square (600x600)
+        org.junit.Assert.assertFalse(com.calc.pvt.MainActivity.isWideLandscapePermitted(412f, 380f))
+        org.junit.Assert.assertFalse(com.calc.pvt.MainActivity.isWideLandscapePermitted(300f, 290f))
+        org.junit.Assert.assertFalse(com.calc.pvt.MainActivity.isWideLandscapePermitted(412f, 915f))
+        org.junit.Assert.assertFalse(com.calc.pvt.MainActivity.isWideLandscapePermitted(600f, 600f))
+        org.junit.Assert.assertFalse(com.calc.pvt.MainActivity.isWideLandscapePermitted(579f, 400f))
+        org.junit.Assert.assertTrue(com.calc.pvt.MainActivity.isWideLandscapePermitted(580f, 360f))
+        org.junit.Assert.assertTrue(com.calc.pvt.MainActivity.isWideLandscapePermitted(800f, 412f))
     }
 
     @Test

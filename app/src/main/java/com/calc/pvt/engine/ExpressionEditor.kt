@@ -2,7 +2,7 @@ package com.calc.pvt.engine
 
 /**
  * Pure-Kotlin expression editing rules for digits, decimal guards, operators,
- * percentage, and smart multi-character token deletion on backspace.
+ * scientific tokens, parentheses balancing, and smart multi-character token deletion on backspace.
  */
 object ExpressionEditor {
 
@@ -12,7 +12,9 @@ object ExpressionEditor {
         "sqrt(", "cbrt(",
         "sin(", "cos(", "tan(",
         "log(", "ln(",
-        "abs(", "inv("
+        "abs(", "inv(",
+        "10^(", "e^(",
+        "√(", "∛("
     )
 
     fun appendDigit(expr: String, digit: String, justCommittedResult: Boolean): String {
@@ -70,7 +72,6 @@ object ExpressionEditor {
             if (op == "−" && (last == '×' || last == '÷' || last == '^')) {
                 return "$expr−"
             }
-            // Replace chained trailing unary '−' + preceding binary op when tapping +, ×, ÷
             if (last == '−' && expr.length >= 2) {
                 val prev = expr[expr.length - 2]
                 if (prev == '×' || prev == '÷' || prev == '^' || prev == '(') {
@@ -84,17 +85,41 @@ object ExpressionEditor {
         return expr + op
     }
 
-    fun appendPercent(expr: String): String {
-        if (expr.isEmpty()) return ""
-        val last = expr.last()
-        return if (last in '0'..'9' || last == ')' || last == '|' ||
-            last == '%' || last == '!' || last == '²' || last == '³' ||
-            last == 'π' || last == 'e'
-        ) {
-            "$expr%"
-        } else {
-            expr
+    fun appendPercent(expr: String): String = appendPostfix(expr, "%")
+
+    fun appendPostfix(expr: String, postfix: String): String {
+        if (!canEndPrimary(expr)) return expr
+        return expr + postfix
+    }
+
+    fun appendPowerY(expr: String): String {
+        if (!canEndPrimary(expr)) return expr
+        return "$expr^"
+    }
+
+    fun appendFunction(expr: String, fnToken: String, justCommittedResult: Boolean): String {
+        val base = if (justCommittedResult) "" else expr
+        return base + fnToken
+    }
+
+    fun appendConstant(expr: String, constant: String, justCommittedResult: Boolean): String {
+        val base = if (justCommittedResult) "" else expr
+        return base + constant
+    }
+
+    fun appendOpenParen(expr: String, justCommittedResult: Boolean): String {
+        val base = if (justCommittedResult) "" else expr
+        return "$base("
+    }
+
+    fun appendCloseParen(expr: String): String {
+        if (expr.isEmpty() || !canEndPrimary(expr)) return expr
+        var openCount = 0
+        for (ch in expr) {
+            if (ch == '(') openCount++
+            else if (ch == ')') openCount--
         }
+        return if (openCount > 0) "$expr)" else expr
     }
 
     fun backspace(expr: String): String {
@@ -105,6 +130,14 @@ object ExpressionEditor {
             }
         }
         return expr.dropLast(1)
+    }
+
+    private fun canEndPrimary(expr: String): Boolean {
+        if (expr.isEmpty()) return false
+        val last = expr.last()
+        return last in '0'..'9' || last == ')' || last == '|' ||
+            last == '%' || last == '!' || last == '²' || last == '³' ||
+            last == 'π' || last == 'e'
     }
 
     private fun currentNumericSegment(expr: String): String {

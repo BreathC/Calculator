@@ -37,6 +37,33 @@
     <string name="key_9">9</string>
     <string name="key_dot">.</string>
 
+    <!-- Scientific Keypad -->
+    <string name="sci_deg">DEG</string>
+    <string name="sci_rad">RAD</string>
+    <string name="sci_inv">INV</string>
+    <string name="sci_sin">sin</string>
+    <string name="sci_asin">sin⁻¹</string>
+    <string name="sci_cos">cos</string>
+    <string name="sci_acos">cos⁻¹</string>
+    <string name="sci_tan">tan</string>
+    <string name="sci_atan">tan⁻¹</string>
+    <string name="sci_ln">ln</string>
+    <string name="sci_exp">eˣ</string>
+    <string name="sci_log">log</string>
+    <string name="sci_pow10">10ˣ</string>
+    <string name="sci_reciprocal">1/x</string>
+    <string name="sci_abs">|x|</string>
+    <string name="sci_pow2">x²</string>
+    <string name="sci_pow3">x³</string>
+    <string name="sci_sqrt">√</string>
+    <string name="sci_cbrt">∛</string>
+    <string name="sci_lparen">(</string>
+    <string name="sci_rparen">)</string>
+    <string name="sci_powy">x^y</string>
+    <string name="sci_pi">π</string>
+    <string name="sci_e">e</string>
+    <string name="sci_fact">!</string>
+
     <!-- Feedback & Overflow Menu -->
     <string name="msg_copied">Copied to clipboard</string>
     <string name="msg_nothing_to_copy">Nothing to copy</string>
@@ -47,6 +74,7 @@
     <string name="msg_floating_soon">Floating Calculator coming in next phase</string>
     <string name="msg_sci_on">Scientific mode enabled</string>
     <string name="msg_sci_off">Scientific mode off</string>
+    <string name="msg_wide_sci_active">Scientific keys are expanded in wide layout</string>
     <string name="menu_paste">Paste expression</string>
     <string name="menu_toggle_grouping">Toggle Indian grouping</string>
     <string name="menu_clear_memory">Clear memory</string>

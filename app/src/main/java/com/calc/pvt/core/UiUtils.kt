@@ -97,7 +97,8 @@ object UiUtils {
         applyLeft: Boolean = true,
         applyTop: Boolean = true,
         applyRight: Boolean = true,
-        applyBottom: Boolean = true
+        applyBottom: Boolean = true,
+        onInsetsApplied: ((left: Int, top: Int, right: Int, bottom: Int) -> Unit)? = null
     ) {
         val initialLeft = target.paddingLeft
         val initialTop = target.paddingTop
@@ -114,6 +115,7 @@ object UiUtils {
                 initialRight + if (applyRight) bars.right else 0,
                 initialBottom + if (applyBottom) bars.bottom else 0
             )
+            onInsetsApplied?.invoke(bars.left, bars.top, bars.right, bars.bottom)
             windowInsets
         }
 

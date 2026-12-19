@@ -9,9 +9,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.widget.LinearLayout
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.calc.pvt.core.PreferencesStore
@@ -31,7 +34,9 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /**
- * Primary Basic Calculator Activity on Deep Obsidian-Charcoal (#0F1012) canvas.
+ * Primary Calculator Activity supporting Basic mode, Portrait Scientific tray,
+ * wide-screen (>= 580dp usable width & width > height) Landscape Scientific layout,
+ * and Predictive Back navigation.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -50,6 +55,7 @@ class MainActivity : AppCompatActivity() {
     private var angleMode: AngleMode = AngleMode.DEG
     private var isSignatureShown: Boolean = false
     private var justCommittedResult: Boolean = false
+    private var isWideLandscapeActive: Boolean = false
 
     private var isBackspaceHeld: Boolean = false
     private var isBackspaceTouchActive: Boolean = false
@@ -58,6 +64,19 @@ class MainActivity : AppCompatActivity() {
     private var colorTextSecondary: Int = 0
     private var colorAccentEquals: Int = 0
     private var colorDangerCrimson: Int = 0
+
+    private lateinit var invInactiveDrawable: NeuDrawable
+    private lateinit var invActiveDrawable: NeuDrawable
+    private lateinit var degActiveDrawable: NeuDrawable
+    private lateinit var radActiveDrawable: NeuDrawable
+
+    private val scientificBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            if (isScientificMode && !isWideLandscapeActive) {
+                setScientificMode(enabled = false, animate = true)
+            }
+        }
+    }
 
     private val backspaceRepeatRunnable = object : Runnable {
         override fun run() {
@@ -91,23 +110,36 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
-        UiUtils.applySystemBarInsets(binding.rootCanvas)
+        onBackPressedDispatcher.addCallback(this, scientificBackCallback)
+
+        UiUtils.applySystemBarInsets(binding.rootCanvas) { left, top, right, bottom ->
+            applyAntiSquishLayoutGuard(horizontalInsetPx = left + right, verticalInsetPx = top + bottom)
+        }
 
         cacheThemeColors()
         restoreState(savedInstanceState)
         setupTopBar()
         setupUtilityAndMemoryBar()
         setupKeypadAppearance()
+        setupScientificKeypadAppearance()
         setupKeypadListeners()
+        setupScientificKeypadListeners()
 
+        applyAntiSquishLayoutGuard()
         updateMemoryIndicators()
-        updateScientificToggleAppearance()
-        renderExpressionAndPreview(evaluatePreview = savedInstanceState == null || previewColorMode == PREVIEW_NORMAL && !isSignatureShown)
+        applyScientificTrayState(animate = false)
+        updateInvModeUi()
+        updateAngleModeUi()
+        renderExpressionAndPreview(
+            evaluatePreview = savedInstanceState == null ||
+                (previewColorMode == PREVIEW_NORMAL && !isSignatureShown)
+        )
     }
 
     override fun onResume() {
         super.onResume()
         UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        applyAntiSquishLayoutGuard()
         updateMemoryIndicators()
         renderExpressionAndPreview(evaluatePreview = !isSignatureShown && previewColorMode != PREVIEW_ERROR)
     }
@@ -169,6 +201,36 @@ class MainActivity : AppCompatActivity() {
         }
         isSignatureShown = savedInstanceState.getBoolean(STATE_SIGNATURE_SHOWN, false)
         justCommittedResult = savedInstanceState.getBoolean(STATE_JUST_COMMITTED, false)
+    }
+
+    private fun applyAntiSquishLayoutGuard(
+        horizontalInsetPx: Int = 0,
+        verticalInsetPx: Int = 0
+    ) {
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val cfg = resources.configuration
+        val rootW = binding.rootCanvas.width
+        val rootH = binding.rootCanvas.height
+        val usableWidthDp = if (rootW > 0) {
+            (rootW - horizontalInsetPx) / density
+        } else {
+            cfg.screenWidthDp.toFloat()
+        }
+        val usableHeightDp = if (rootH > 0) {
+            (rootH - verticalInsetPx) / density
+        } else {
+            cfg.screenHeightDp.toFloat()
+        }
+
+        val widePermitted = isWideLandscapePermitted(usableWidthDp, usableHeightDp)
+        val sidePanel = binding.sciWidePanel
+        isWideLandscapeActive = sidePanel != null && widePermitted
+        sidePanel?.visibility = if (widePermitted) View.VISIBLE else View.GONE
+        updateScientificBackCallbackState()
+    }
+
+    private fun updateScientificBackCallbackState() {
+        scientificBackCallback.isEnabled = isScientificMode && !isWideLandscapeActive
     }
 
     private fun setupTopBar() {
@@ -289,6 +351,33 @@ class MainActivity : AppCompatActivity() {
         binding.btnEquals.background = NeuDrawable.createEqualsKey(this)
     }
 
+    private fun setupScientificKeypadAppearance() {
+        val sciCorner = 14f
+        val standardSciKeys = listOf(
+            binding.btnSin, binding.btnCos, binding.btnTan,
+            binding.btnLn, binding.btnLog, binding.btnReciprocal,
+            binding.btnPow2, binding.btnSqrt,
+            binding.btnLParen, binding.btnRParen, binding.btnPowY,
+            binding.btnPi, binding.btnEuler, binding.btnFactorial
+        )
+        standardSciKeys.forEach { key ->
+            key.background = NeuDrawable.createFunctionKey(this, cornerRadiusDp = sciCorner)
+        }
+
+        invInactiveDrawable = NeuDrawable.createFunctionKey(this, cornerRadiusDp = sciCorner)
+        invActiveDrawable = NeuDrawable.createOperatorKey(this, cornerRadiusDp = sciCorner)
+        degActiveDrawable = NeuDrawable(
+            fillColor = ContextCompat.getColor(this, R.color.key_function),
+            cornerRadiusPx = UiUtils.dpToPxF(this, sciCorner),
+            elevationPx = UiUtils.dpToPxF(this, 4f),
+            highlightColor = ContextCompat.getColor(this, R.color.neu_highlight),
+            shadowColor = ContextCompat.getColor(this, R.color.neu_shadow),
+            strokeColor = ContextCompat.getColor(this, R.color.accent_operator),
+            strokeWidthPx = UiUtils.dpToPxF(this, 1f)
+        )
+        radActiveDrawable = NeuDrawable.createOperatorKey(this, cornerRadiusDp = sciCorner)
+    }
+
     private fun setupKeypadListeners() {
         val digitMap = mapOf(
             binding.btn0 to "0",
@@ -330,15 +419,174 @@ class MainActivity : AppCompatActivity() {
 
         attachTactileFeedback(binding.btnSciToggle)
         binding.btnSciToggle.setOnClickListener {
-            isScientificMode = !isScientificMode
-            updateScientificToggleAppearance()
-            showSnackbar(
-                getString(if (isScientificMode) R.string.msg_sci_on else R.string.msg_sci_off)
-            )
+            if (isWideLandscapeActive) {
+                showSnackbar(getString(R.string.msg_wide_sci_active))
+            } else {
+                setScientificMode(enabled = !isScientificMode, animate = true)
+            }
         }
 
         attachTactileFeedback(binding.btnEquals)
         binding.btnEquals.setOnClickListener { onEqualsPressed() }
+    }
+
+    private fun setupScientificKeypadListeners() {
+        attachTactileFeedback(binding.btnDegRad)
+        binding.btnDegRad.setOnClickListener {
+            angleMode = if (angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
+            updateAngleModeUi()
+            // Re-evaluate current expression immediately with zero stale cache
+            if (!isSignatureShown && rawExpression.isNotEmpty()) {
+                renderExpressionAndPreview(evaluatePreview = true)
+            }
+        }
+
+        attachTactileFeedback(binding.btnInv)
+        binding.btnInv.setOnClickListener {
+            isInvMode = !isInvMode
+            updateInvModeUi()
+        }
+
+        attachTactileFeedback(binding.btnSin)
+        binding.btnSin.setOnClickListener {
+            onScientificFunctionPressed(if (isInvMode) "asin(" else "sin(")
+        }
+
+        attachTactileFeedback(binding.btnCos)
+        binding.btnCos.setOnClickListener {
+            onScientificFunctionPressed(if (isInvMode) "acos(" else "cos(")
+        }
+
+        attachTactileFeedback(binding.btnTan)
+        binding.btnTan.setOnClickListener {
+            onScientificFunctionPressed(if (isInvMode) "atan(" else "tan(")
+        }
+
+        attachTactileFeedback(binding.btnLn)
+        binding.btnLn.setOnClickListener {
+            onScientificFunctionPressed(if (isInvMode) "e^(" else "ln(")
+        }
+
+        attachTactileFeedback(binding.btnLog)
+        binding.btnLog.setOnClickListener {
+            onScientificFunctionPressed(if (isInvMode) "10^(" else "log(")
+        }
+
+        attachTactileFeedback(binding.btnReciprocal)
+        binding.btnReciprocal.setOnClickListener {
+            onScientificFunctionPressed(if (isInvMode) "abs(" else "inv(")
+        }
+
+        attachTactileFeedback(binding.btnPow2)
+        binding.btnPow2.setOnClickListener {
+            onPostfixPressed(if (isInvMode) "³" else "²")
+        }
+
+        attachTactileFeedback(binding.btnSqrt)
+        binding.btnSqrt.setOnClickListener {
+            onScientificFunctionPressed(if (isInvMode) "∛(" else "√(")
+        }
+
+        attachTactileFeedback(binding.btnLParen)
+        binding.btnLParen.setOnClickListener { onOpenParenPressed() }
+
+        attachTactileFeedback(binding.btnRParen)
+        binding.btnRParen.setOnClickListener { onCloseParenPressed() }
+
+        attachTactileFeedback(binding.btnPowY)
+        binding.btnPowY.setOnClickListener { onPowerYPressed() }
+
+        attachTactileFeedback(binding.btnPi)
+        binding.btnPi.setOnClickListener { onConstantPressed("π") }
+
+        attachTactileFeedback(binding.btnEuler)
+        binding.btnEuler.setOnClickListener { onConstantPressed("e") }
+
+        attachTactileFeedback(binding.btnFactorial)
+        binding.btnFactorial.setOnClickListener { onPostfixPressed("!") }
+    }
+
+    private fun setScientificMode(enabled: Boolean, animate: Boolean) {
+        if (isScientificMode == enabled) return
+        isScientificMode = enabled
+        updateScientificBackCallbackState()
+        applyScientificTrayState(animate = animate)
+    }
+
+    private fun applyScientificTrayState(animate: Boolean) {
+        updateScientificToggleAppearance()
+        val tray = binding.scientificTray ?: return
+
+        val displayLp = binding.displayBasin.layoutParams as? LinearLayout.LayoutParams
+        val basicLp = binding.basicKeypad.layoutParams as? LinearLayout.LayoutParams
+        if (displayLp != null && basicLp != null) {
+            displayLp.weight = if (isScientificMode) 0.85f else 1.15f
+            basicLp.weight = if (isScientificMode) 2.15f else 2.55f
+            binding.displayBasin.layoutParams = displayLp
+            binding.basicKeypad.layoutParams = basicLp
+        }
+
+        binding.tvExpression.setTextSize(
+            TypedValue.COMPLEX_UNIT_SP,
+            if (isScientificMode) 33f else 40f
+        )
+
+        tray.animate().cancel()
+        if (isScientificMode) {
+            tray.visibility = View.VISIBLE
+            if (animate && areSystemAnimationsEnabled()) {
+                tray.alpha = 0f
+                tray.translationY = UiUtils.dpToPxF(this, -10f)
+                tray.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(140L)
+                    .setInterpolator(decelerateInterpolator)
+                    .start()
+            } else {
+                tray.alpha = 1f
+                tray.translationY = 0f
+            }
+        } else {
+            if (animate && areSystemAnimationsEnabled() && tray.visibility == View.VISIBLE) {
+                tray.animate()
+                    .alpha(0f)
+                    .translationY(UiUtils.dpToPxF(this, -10f))
+                    .setDuration(110L)
+                    .setInterpolator(decelerateInterpolator)
+                    .withEndAction {
+                        tray.visibility = View.GONE
+                        tray.alpha = 1f
+                        tray.translationY = 0f
+                    }
+                    .start()
+            } else {
+                tray.visibility = View.GONE
+                tray.alpha = 1f
+                tray.translationY = 0f
+            }
+        }
+    }
+
+    private fun updateInvModeUi() {
+        binding.btnInv.background = if (isInvMode) invActiveDrawable else invInactiveDrawable
+        binding.btnInv.setTextColor(colorTextPrimary)
+
+        binding.btnSin.setText(if (isInvMode) R.string.sci_asin else R.string.sci_sin)
+        binding.btnCos.setText(if (isInvMode) R.string.sci_acos else R.string.sci_cos)
+        binding.btnTan.setText(if (isInvMode) R.string.sci_atan else R.string.sci_tan)
+        binding.btnLn.setText(if (isInvMode) R.string.sci_exp else R.string.sci_ln)
+        binding.btnLog.setText(if (isInvMode) R.string.sci_pow10 else R.string.sci_log)
+        binding.btnReciprocal.setText(if (isInvMode) R.string.sci_abs else R.string.sci_reciprocal)
+        binding.btnPow2.setText(if (isInvMode) R.string.sci_pow3 else R.string.sci_pow2)
+        binding.btnSqrt.setText(if (isInvMode) R.string.sci_cbrt else R.string.sci_sqrt)
+    }
+
+    private fun updateAngleModeUi() {
+        val isRad = angleMode == AngleMode.RAD
+        binding.btnDegRad.setText(if (isRad) R.string.sci_rad else R.string.sci_deg)
+        binding.btnDegRad.background = if (isRad) radActiveDrawable else degActiveDrawable
+        binding.btnDegRad.setTextColor(if (isRad) colorTextPrimary else colorAccentEquals)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -416,6 +664,48 @@ class MainActivity : AppCompatActivity() {
 
     private fun onPercentPressed() {
         rawExpression = ExpressionEditor.appendPercent(rawExpression)
+        justCommittedResult = false
+        isSignatureShown = false
+        renderExpressionAndPreview(evaluatePreview = true)
+    }
+
+    private fun onPostfixPressed(postfix: String) {
+        rawExpression = ExpressionEditor.appendPostfix(rawExpression, postfix)
+        justCommittedResult = false
+        isSignatureShown = false
+        renderExpressionAndPreview(evaluatePreview = true)
+    }
+
+    private fun onPowerYPressed() {
+        rawExpression = ExpressionEditor.appendPowerY(rawExpression)
+        justCommittedResult = false
+        isSignatureShown = false
+        renderExpressionAndPreview(evaluatePreview = true)
+    }
+
+    private fun onScientificFunctionPressed(fnToken: String) {
+        rawExpression = ExpressionEditor.appendFunction(rawExpression, fnToken, justCommittedResult)
+        justCommittedResult = false
+        isSignatureShown = false
+        renderExpressionAndPreview(evaluatePreview = true)
+    }
+
+    private fun onConstantPressed(constant: String) {
+        rawExpression = ExpressionEditor.appendConstant(rawExpression, constant, justCommittedResult)
+        justCommittedResult = false
+        isSignatureShown = false
+        renderExpressionAndPreview(evaluatePreview = true)
+    }
+
+    private fun onOpenParenPressed() {
+        rawExpression = ExpressionEditor.appendOpenParen(rawExpression, justCommittedResult)
+        justCommittedResult = false
+        isSignatureShown = false
+        renderExpressionAndPreview(evaluatePreview = true)
+    }
+
+    private fun onCloseParenPressed() {
+        rawExpression = ExpressionEditor.appendCloseParen(rawExpression)
         justCommittedResult = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
@@ -649,7 +939,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateScientificToggleAppearance() {
         binding.btnSciToggle.setTextColor(
-            if (isScientificMode) colorAccentEquals else colorTextPrimary
+            if (isScientificMode && !isWideLandscapeActive) colorAccentEquals else colorTextPrimary
         )
     }
 
@@ -716,6 +1006,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val MIN_WIDE_LANDSCAPE_DP = 580f
         private const val PRESS_SCALE = 0.94f
         private const val RELEASE_ANIM_MS = 90L
         private const val BACKSPACE_INITIAL_DELAY_MS = 360L
@@ -734,5 +1025,9 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_ANGLE_MODE = "state_angle_mode"
         private const val STATE_SIGNATURE_SHOWN = "state_signature_shown"
         private const val STATE_JUST_COMMITTED = "state_just_committed"
+
+        internal fun isWideLandscapePermitted(usableWidthDp: Float, usableHeightDp: Float): Boolean {
+            return usableWidthDp >= MIN_WIDE_LANDSCAPE_DP && usableWidthDp > usableHeightDp
+        }
     }
 }
