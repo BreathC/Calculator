@@ -19,7 +19,7 @@ object ToolRegistry {
     const val TOOL_INTEREST = "tool_interest"
     const val TOOL_PERCENTAGE = "tool_percentage"
     const val TOOL_FUEL = "tool_fuel"
-    const val TOOL_BASE_N = "tool_base_n"
+    const val TOOL_TEXT_COUNTER = "tool_text_counter"
 
     // 16 Unit Converter IDs
     const val CONV_LENGTH = "conv_length"
@@ -51,7 +51,7 @@ object ToolRegistry {
         ToolItem(TOOL_INTEREST, "Interest", "Simple & compound growth", ToolCategory.DAILY_TOOL, 8, R.drawable.ic_tool_interest, "compound simple savings sip"),
         ToolItem(TOOL_PERCENTAGE, "Percentage", "Change, ratio & share", ToolCategory.DAILY_TOOL, 9, R.drawable.ic_tool_percentage, "percent ratio increase decrease"),
         ToolItem(TOOL_FUEL, "Fuel Cost", "Trip distance & mileage", ToolCategory.DAILY_TOOL, 10, R.drawable.ic_tool_fuel, "gas petrol diesel trip cost"),
-        ToolItem(TOOL_BASE_N, "Programmer", "BIN, OCT, DEC & HEX", ToolCategory.DAILY_TOOL, 11, R.drawable.ic_tool_base_n, "binary octal hex base bitwise")
+        ToolItem(TOOL_TEXT_COUNTER, "Text Counter", "Words, chars & reading time", ToolCategory.DAILY_TOOL, 11, R.drawable.ic_tool_text_counter, "text counter word character unicode reading speaking bytes paragraph line url email")
     )
 
     val unitConverters: List<ToolItem> = listOf(

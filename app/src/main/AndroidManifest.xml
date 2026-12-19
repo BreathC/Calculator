@@ -116,6 +116,12 @@
             android:theme="@style/Theme.Calculator"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
+        <activity
+            android:name=".tools.TextCounterActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
     </application>
 
 </manifest>

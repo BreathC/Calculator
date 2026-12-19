@@ -14,6 +14,7 @@ import com.calc.pvt.tools.MetalRatesActivity
 import com.calc.pvt.tools.PercentageActivity
 import com.calc.pvt.tools.ProfitMarginActivity
 import com.calc.pvt.tools.SipFdActivity
+import com.calc.pvt.tools.TextCounterActivity
 import com.calc.pvt.tools.TipSplitActivity
 
 /**
@@ -122,6 +123,10 @@ object ToolRouter {
                 context.startActivity(Intent(context, FuelCostActivity::class.java))
                 return DispatchResult.Ready(tool, "tool:fuel")
             }
+            ToolRegistry.TOOL_TEXT_COUNTER -> {
+                context.startActivity(Intent(context, TextCounterActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:text_counter")
+            }
             "tool_metal_rates" -> {
                 context.startActivity(Intent(context, MetalRatesActivity::class.java))
                 return DispatchResult.Ready(tool, "tool:metal_rates")
@@ -139,7 +144,7 @@ object ToolRouter {
             ToolRegistry.TOOL_INTEREST -> "tool:interest"
             ToolRegistry.TOOL_PERCENTAGE -> "tool:percentage"
             ToolRegistry.TOOL_FUEL -> "tool:fuel"
-            ToolRegistry.TOOL_BASE_N -> "tool:programmer"
+            ToolRegistry.TOOL_TEXT_COUNTER -> "tool:text_counter"
             else -> "tool:unknown"
         }
         return DispatchResult.PendingModule(tool, routeKey)
