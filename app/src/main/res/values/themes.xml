@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base obsidian theme; all Activity themes inherit opaque #0F1012 windowBackground -->
+    <style name="Theme.Calculator" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/canvas_obsidian</item>
+        <item name="android:colorBackground">@color/canvas_obsidian</item>
+        <item name="colorPrimary">@color/accent_operator</item>
+        <item name="colorPrimaryDark">@color/canvas_obsidian</item>
+        <item name="colorAccent">@color/accent_equals</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:statusBarColor">@color/canvas_obsidian</item>
+        <item name="android:navigationBarColor">@color/canvas_obsidian</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
