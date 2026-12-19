@@ -12,12 +12,16 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.01"
+        @Suppress("DEPRECATION")
+        resourceConfigurations += listOf("en")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            isDebuggable = false
+            isJniDebuggable = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -39,7 +43,11 @@ android {
     packaging {
         resources {
             excludes += listOf(
-                "DebugProbesKt.bin"
+                "DebugProbesKt.bin",
+                "META-INF/*.kotlin_module",
+                "META-INF/*.version",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*"
             )
         }
     }
