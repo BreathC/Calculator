@@ -1,4 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Calculator</string>
+
+    <!-- Top Action Bar -->
+    <string name="cd_tools_hub">Tools and Converters</string>
+    <string name="cd_floating_calc">Floating Calculator</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_copy_result">Copy result</string>
+    <string name="cd_backspace">Backspace</string>
+
+    <!-- Memory Bar -->
+    <string name="mem_clear">MC</string>
+    <string name="mem_recall">MR</string>
+    <string name="mem_add">M+</string>
+    <string name="mem_sub">M-</string>
+
+    <!-- Basic Keypad -->
+    <string name="key_ac">AC</string>
+    <string name="key_sci_toggle">√π</string>
+    <string name="key_percent">%</string>
+    <string name="key_div">÷</string>
+    <string name="key_mul">×</string>
+    <string name="key_sub">−</string>
+    <string name="key_add">+</string>
+    <string name="key_equals">=</string>
+    <string name="key_00">00</string>
+    <string name="key_0">0</string>
+    <string name="key_1">1</string>
+    <string name="key_2">2</string>
+    <string name="key_3">3</string>
+    <string name="key_4">4</string>
+    <string name="key_5">5</string>
+    <string name="key_6">6</string>
+    <string name="key_7">7</string>
+    <string name="key_8">8</string>
+    <string name="key_9">9</string>
+    <string name="key_dot">.</string>
+
+    <!-- Feedback & Overflow Menu -->
+    <string name="msg_copied">Copied to clipboard</string>
+    <string name="msg_nothing_to_copy">Nothing to copy</string>
+    <string name="msg_memory_cleared">Memory cleared</string>
+    <string name="msg_pasted">Expression pasted</string>
+    <string name="msg_clipboard_empty">Clipboard has no valid math expression</string>
+    <string name="msg_tools_soon">Tools &amp; Converters coming in next phase</string>
+    <string name="msg_floating_soon">Floating Calculator coming in next phase</string>
+    <string name="msg_sci_on">Scientific mode enabled</string>
+    <string name="msg_sci_off">Scientific mode off</string>
+    <string name="menu_paste">Paste expression</string>
+    <string name="menu_toggle_grouping">Toggle Indian grouping</string>
+    <string name="menu_clear_memory">Clear memory</string>
+    <string name="menu_about">Calculator v0.01</string>
 </resources>

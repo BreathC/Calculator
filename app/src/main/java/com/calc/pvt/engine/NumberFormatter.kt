@@ -121,4 +121,37 @@ object NumberFormatter {
         sb.append(',').append(tail)
         return sb.toString()
     }
+
+    /**
+     * Applies Indian or International digit grouping to standalone integer parts inside an
+     * expression string (leaving decimal fractions and `E` scientific exponents untouched).
+     */
+    fun formatExpressionNumbers(expression: String, indianGrouping: Boolean): String {
+        if (expression.isEmpty()) return ""
+        val out = StringBuilder(expression.length + 8)
+        var i = 0
+        while (i < expression.length) {
+            val ch = expression[i]
+            if (ch in '0'..'9') {
+                val start = i
+                while (i < expression.length && expression[i] in '0'..'9') {
+                    i++
+                }
+                val intDigits = expression.substring(start, i)
+                val precededByDotOrExp = start > 0 && (expression[start - 1] == '.' ||
+                    expression[start - 1] == 'E' ||
+                    (start > 1 && expression[start - 2] == 'E' &&
+                        (expression[start - 1] == '+' || expression[start - 1] == '-' || expression[start - 1] == '−')))
+                if (precededByDotOrExp) {
+                    out.append(intDigits)
+                } else {
+                    out.append(groupIntegerDigits(intDigits, indianGrouping))
+                }
+            } else {
+                out.append(ch)
+                i++
+            }
+        }
+        return out.toString()
+    }
 }
