@@ -1,0 +1,124 @@
+package com.calc.pvt.hub
+
+import android.content.SharedPreferences
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ToolUsageTrackerTest {
+
+    @Test
+    fun registry_hasExact12DailyToolsAnd16UnitConverters() {
+        assertEquals(12, ToolRegistry.dailyTools.size)
+        assertEquals(16, ToolRegistry.unitConverters.size)
+        assertEquals(28, ToolRegistry.allTools.size)
+        assertEquals(28, ToolRegistry.allTools.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun usageTracker_sortsDescendingByUsageWithDefaultOrderTieBreak() {
+        val prefs = FakeSharedPreferences()
+        val tracker = ToolUsageTracker(prefs)
+
+        // Record opens via Hub & Launcher Shortcut paths
+        repeat(5) { tracker.recordOpen(ToolRegistry.TOOL_GST) }
+        repeat(2) { tracker.recordOpen(ToolRegistry.TOOL_BMI) }
+        repeat(2) { tracker.recordOpen(ToolRegistry.TOOL_DISCOUNT) }
+
+        assertEquals(0, prefs.commitCallCount)
+        assertEquals(9, prefs.applyCallCount)
+
+        val sorted = tracker.sortByUsage(ToolRegistry.dailyTools)
+        // Highest count first: GST (5)
+        assertEquals(ToolRegistry.TOOL_GST, sorted[0].id)
+        // Tie at 2 opens broken by defaultOrder: BMI (order 1) before Discount (order 4)
+        assertEquals(ToolRegistry.TOOL_BMI, sorted[1].id)
+        assertEquals(ToolRegistry.TOOL_DISCOUNT, sorted[2].id)
+        // Remaining 0-count tools follow defaultOrder starting with Currency (order 0)
+        assertEquals(ToolRegistry.TOOL_CURRENCY, sorted[3].id)
+    }
+
+    @Test
+    fun usageTracker_preservesFrequencySortOrderInsideSearchResults() {
+        val prefs = FakeSharedPreferences()
+        val tracker = ToolUsageTracker(prefs)
+
+        // Both TOOL_DISCOUNT and TOOL_PERCENTAGE match "price"/"percent"/etc., or "a" / "e" / "tax"/"rate":
+        // Use keyword "interest" / "rate" / "e": let's match "e" across multiple tools, or "tax" / "discount"
+        // Specifically: TOOL_CURRENCY ("fx exchange..."), TOOL_EMI ("...interest"), TOOL_INTEREST ("...interest"),
+        // and unit converters matching "k" or "m".
+        repeat(4) { tracker.recordOpen(ToolRegistry.TOOL_INTEREST) }
+        repeat(1) { tracker.recordOpen(ToolRegistry.TOOL_EMI) }
+
+        val searchResults = tracker.filterAndSort(ToolRegistry.dailyTools, "interest")
+        assertTrue(searchResults.size >= 2)
+        assertEquals(ToolRegistry.TOOL_INTEREST, searchResults[0].id)
+        assertEquals(ToolRegistry.TOOL_EMI, searchResults[1].id)
+
+        // Converter search also preserves frequency order
+        repeat(3) { tracker.recordOpen(ToolRegistry.CONV_PRESSURE) }
+        repeat(1) { tracker.recordOpen(ToolRegistry.CONV_ENERGY) }
+        val convResults = tracker.filterAndSort(ToolRegistry.unitConverters, "e")
+        assertEquals(ToolRegistry.CONV_PRESSURE, convResults[0].id)
+        assertEquals(ToolRegistry.CONV_ENERGY, convResults[1].id)
+    }
+
+    @Test
+    fun gridSpanCount_matchesResponsiveWidthBreakpoints() {
+        assertEquals(2, ToolsHubActivity.computeGridSpanCount(320f))
+        assertEquals(2, ToolsHubActivity.computeGridSpanCount(559.9f))
+        assertEquals(3, ToolsHubActivity.computeGridSpanCount(560f))
+        assertEquals(3, ToolsHubActivity.computeGridSpanCount(839.9f))
+        assertEquals(4, ToolsHubActivity.computeGridSpanCount(840f))
+        assertEquals(4, ToolsHubActivity.computeGridSpanCount(1200f))
+    }
+
+    private class FakeSharedPreferences : SharedPreferences {
+        private val map = HashMap<String, Any?>()
+        var applyCallCount = 0
+        var commitCallCount = 0
+
+        override fun getAll(): MutableMap<String, *> = HashMap(map)
+        override fun getString(key: String?, defValue: String?): String? = (map[key] as? String) ?: defValue
+        override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? = defValues
+        override fun getInt(key: String?, defValue: Int): Int = (map[key] as? Int) ?: defValue
+        override fun getLong(key: String?, defValue: Long): Long = (map[key] as? Long) ?: defValue
+        override fun getFloat(key: String?, defValue: Float): Float = (map[key] as? Float) ?: defValue
+        override fun getBoolean(key: String?, defValue: Boolean): Boolean = (map[key] as? Boolean) ?: defValue
+        override fun contains(key: String?): Boolean = map.containsKey(key)
+        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+
+        override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+            private val pending = HashMap<String, Any?>()
+            private var clearAll = false
+
+            override fun putString(key: String?, value: String?) = apply { if (key != null) pending[key] = value }
+            override fun putStringSet(key: String?, values: MutableSet<String>?) = apply { if (key != null) pending[key] = values }
+            override fun putInt(key: String?, value: Int) = apply { if (key != null) pending[key] = value }
+            override fun putLong(key: String?, value: Long) = apply { if (key != null) pending[key] = value }
+            override fun putFloat(key: String?, value: Float) = apply { if (key != null) pending[key] = value }
+            override fun putBoolean(key: String?, value: Boolean) = apply { if (key != null) pending[key] = value }
+            override fun remove(key: String?) = apply { if (key != null) pending[key] = null }
+            override fun clear() = apply { clearAll = true }
+
+            override fun commit(): Boolean {
+                commitCallCount++
+                flush()
+                return true
+            }
+
+            override fun apply() {
+                applyCallCount++
+                flush()
+            }
+
+            private fun flush() {
+                if (clearAll) map.clear()
+                for ((k, v) in pending) {
+                    if (v == null) map.remove(k) else map[k] = v
+                }
+            }
+        }
+    }
+}

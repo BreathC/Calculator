@@ -38,6 +38,12 @@
             android:theme="@style/Theme.Calculator"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
+        <activity
+            android:name=".hub.ToolsHubActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
     </application>
 
 </manifest>

@@ -35,6 +35,7 @@ import com.calc.pvt.engine.ResponsiveMetrics
 import com.calc.pvt.engine.ResponsiveMetricsCalculator
 import com.calc.pvt.history.HistoryActivity
 import com.calc.pvt.history.HistoryRepository
+import com.calc.pvt.hub.ToolsHubActivity
 import com.calc.pvt.ui.BackspaceKeyDrawable
 import com.calc.pvt.ui.NeuDrawable
 import com.calc.pvt.ui.ObsidianOverflowMenu
@@ -515,7 +516,7 @@ class MainActivity : AppCompatActivity() {
 
         attachTactileFeedback(binding.btnToolsHub)
         binding.btnToolsHub.setOnClickListener {
-            showSnackbar(getString(R.string.msg_tools_soon))
+            startActivity(Intent(this, ToolsHubActivity::class.java))
         }
 
         attachTactileFeedback(binding.btnHistory)
