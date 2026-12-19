@@ -233,12 +233,30 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
     }
 
     protected fun styleSegmentedToggle(activeView: AppCompatTextView, vararg others: AppCompatTextView) {
+        configureSegmentedTabSizing(activeView)
         activeView.setBackgroundResource(R.drawable.bg_tab_pill_active)
         activeView.setTextColor(colorTextPrimary)
         others.forEach {
+            configureSegmentedTabSizing(it)
             it.background = null
             it.setTextColor(colorTextSecondary)
         }
+    }
+
+    private fun configureSegmentedTabSizing(tab: AppCompatTextView) {
+        tab.maxLines = 1
+        tab.ellipsize = android.text.TextUtils.TruncateAt.END
+        if (tab.paddingLeft == 0 && tab.paddingRight == 0) {
+            val padH = UiUtils.dpToPx(this, 6f)
+            tab.setPadding(padH, 0, padH, 0)
+        }
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            tab,
+            9,
+            13,
+            1,
+            TypedValue.COMPLEX_UNIT_SP
+        )
     }
 
     protected fun populateChipRow(

@@ -13,12 +13,15 @@ import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
+import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -95,16 +98,26 @@ class HistoryActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        confirmDialog?.dismiss()
-        confirmDialog = null
+        dismissConfirmDialogSafely()
         super.onPause()
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
-        confirmDialog?.dismiss()
-        confirmDialog = null
+        dismissConfirmDialogSafely()
         super.onDestroy()
+    }
+
+    private fun dismissConfirmDialogSafely() {
+        val dlg = confirmDialog
+        confirmDialog = null
+        if (dlg != null && dlg.isShowing) {
+            try {
+                dlg.dismiss()
+            } catch (_: IllegalArgumentException) {
+                // Window already detached
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -114,6 +127,14 @@ class HistoryActivity : AppCompatActivity() {
     }
 
     private fun setupTopBar() {
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            binding.tvHistoryTitle,
+            14,
+            18,
+            1,
+            TypedValue.COMPLEX_UNIT_SP
+        )
+
         binding.btnBack.setOnClickListener {
             UiUtils.performHaptic(it)
             UiUtils.hideImeAndFinish(this)
@@ -252,14 +273,18 @@ class HistoryActivity : AppCompatActivity() {
     }
 
     private fun showClearConfirmationDialog() {
+        if (isFinishing || isDestroyed) return
         confirmDialog?.dismiss()
-        val dialog = Dialog(this)
+        val dialog = Dialog(this, R.style.Theme_Calculator_ObsidianDialog)
         val dialogBinding = DialogObsidianConfirmBinding.inflate(layoutInflater)
+        dialogBinding.root.setBackgroundResource(R.drawable.bg_dialog_obsidian)
         dialog.setContentView(dialogBinding.root)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            val widthPx = (resources.displayMetrics.widthPixels * 0.86f).toInt()
-                .coerceAtMost(UiUtils.dpToPx(this@HistoryActivity, 360f))
+            val baseW = binding.rootHistoryCanvas.width.takeIf { it > 0 }
+                ?: resources.displayMetrics.widthPixels
+            val widthPx = (baseW * 0.90f).toInt()
+                .coerceAtMost(UiUtils.dpToPx(this@HistoryActivity, 400f))
             setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
@@ -277,8 +302,14 @@ class HistoryActivity : AppCompatActivity() {
             refreshHistoryList()
         }
 
-        confirmDialog = dialog
-        dialog.show()
+        try {
+            confirmDialog = dialog
+            dialog.show()
+        } catch (_: WindowManager.BadTokenException) {
+            confirmDialog = null
+        } catch (_: IllegalStateException) {
+            confirmDialog = null
+        }
     }
 
     private fun returnSelectedEntry(entry: HistoryEntry) {

@@ -204,6 +204,17 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun styleTab(active: AppCompatTextView, inactive: AppCompatTextView) {
+        listOf(active, inactive).forEach { tab ->
+            tab.maxLines = 1
+            tab.ellipsize = android.text.TextUtils.TruncateAt.END
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                tab,
+                9,
+                13,
+                1,
+                TypedValue.COMPLEX_UNIT_SP
+            )
+        }
         active.setBackgroundResource(R.drawable.bg_tab_pill_active)
         active.setTextColor(colorTextPrimary)
         inactive.background = null

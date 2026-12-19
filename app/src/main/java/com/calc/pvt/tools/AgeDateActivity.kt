@@ -147,6 +147,7 @@ class AgeDateActivity : BaseDailyToolActivity() {
     }
 
     private fun openDatePicker(initial: LocalDate, onPicked: (LocalDate) -> Unit) {
+        if (isFinishing || isDestroyed) return
         dismissPickerSafely()
         val dialog = DatePickerDialog(
             this,
@@ -163,16 +164,26 @@ class AgeDateActivity : BaseDailyToolActivity() {
             initial.monthValue - 1,
             initial.dayOfMonth
         )
-        activePickerDialog = dialog
-        dialog.show()
+        try {
+            activePickerDialog = dialog
+            dialog.show()
+        } catch (_: android.view.WindowManager.BadTokenException) {
+            activePickerDialog = null
+        } catch (_: IllegalStateException) {
+            activePickerDialog = null
+        }
     }
 
     private fun dismissPickerSafely() {
         val dlg = activePickerDialog
-        if (dlg != null && dlg.isShowing) {
-            dlg.dismiss()
-        }
         activePickerDialog = null
+        if (dlg != null && dlg.isShowing) {
+            try {
+                dlg.dismiss()
+            } catch (_: IllegalArgumentException) {
+                // Window already detached
+            }
+        }
     }
 
     override fun recalculate() {

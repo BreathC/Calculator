@@ -167,8 +167,7 @@ class UnitConverterActivity : AppCompatActivity() {
 
     override fun onPause() {
         cancelBackspaceRepeat()
-        pickerDialog?.dismiss()
-        pickerDialog = null
+        dismissPickerSafely()
         mainHandler.removeCallbacks(hideSnackbarRunnable)
         binding.tvConvSnackbar.animate().cancel()
         binding.tvConvSnackbar.visibility = View.GONE
@@ -178,10 +177,21 @@ class UnitConverterActivity : AppCompatActivity() {
     override fun onDestroy() {
         fetchCancelFlag.set(true)
         cancelBackspaceRepeat()
-        pickerDialog?.dismiss()
-        pickerDialog = null
+        dismissPickerSafely()
         mainHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+
+    private fun dismissPickerSafely() {
+        val dlg = pickerDialog
+        pickerDialog = null
+        if (dlg != null && dlg.isShowing) {
+            try {
+                dlg.dismiss()
+            } catch (_: IllegalArgumentException) {
+                // Window already detached
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -753,15 +763,31 @@ class UnitConverterActivity : AppCompatActivity() {
     }
 
     private fun showUnitPickerDialog(isFrom: Boolean) {
+        if (isFinishing || isDestroyed) return
         pickerDialog?.dismiss()
-        val dialog = Dialog(this)
+        val dialog = Dialog(this, R.style.Theme_Calculator_ObsidianDialog)
         val dialogBinding = DialogUnitPickerBinding.inflate(layoutInflater)
+        dialogBinding.root.setBackgroundResource(R.drawable.bg_dialog_obsidian)
         dialog.setContentView(dialogBinding.root)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            val widthPx = (resources.displayMetrics.widthPixels * 0.88f).toInt()
-                .coerceAtMost(UiUtils.dpToPx(this@UnitConverterActivity, 380f))
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+                @Suppress("DEPRECATION")
+                setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            }
+            val baseW = binding.rootConverterCanvas.width.takeIf { it > 0 }
+                ?: resources.displayMetrics.widthPixels
+            val widthPx = (baseW * 0.90f).toInt()
+                .coerceAtMost(UiUtils.dpToPx(this@UnitConverterActivity, 400f))
             setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        val usableH = binding.rootConverterCanvas.height.takeIf { it > 0 }
+            ?: resources.displayMetrics.heightPixels
+        val listHeight = (usableH * 0.42f).toInt()
+            .coerceIn(UiUtils.dpToPx(this, 120f), UiUtils.dpToPx(this, 280f))
+        dialogBinding.rvUnitPicker.layoutParams = dialogBinding.rvUnitPicker.layoutParams.apply {
+            height = listHeight
         }
 
         val pickerAdapter = UnitPickerAdapter { chosen ->
@@ -813,8 +839,14 @@ class UnitConverterActivity : AppCompatActivity() {
             }
         })
 
-        pickerDialog = dialog
-        dialog.show()
+        try {
+            pickerDialog = dialog
+            dialog.show()
+        } catch (_: android.view.WindowManager.BadTokenException) {
+            pickerDialog = null
+        } catch (_: IllegalStateException) {
+            pickerDialog = null
+        }
     }
 
     private fun copyResult() {

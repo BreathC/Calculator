@@ -122,6 +122,11 @@ class ToolsHubActivity : AppCompatActivity() {
         updateGridSpanFromContainer()
     }
 
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        updateGridSpanFromContainer()
+    }
+
     override fun onPause() {
         mainHandler.removeCallbacks(hideSnackbarRunnable)
         binding.tvHubSnackbar.animate().cancel()
