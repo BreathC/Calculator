@@ -36,6 +36,7 @@ import com.calc.pvt.engine.ResponsiveMetricsCalculator
 import com.calc.pvt.history.HistoryActivity
 import com.calc.pvt.history.HistoryRepository
 import com.calc.pvt.hub.ToolsHubActivity
+import com.calc.pvt.notes.NotesActivity
 import com.calc.pvt.ui.BackspaceKeyDrawable
 import com.calc.pvt.ui.NeuDrawable
 import com.calc.pvt.ui.ObsidianOverflowMenu
@@ -507,6 +508,7 @@ class MainActivity : AppCompatActivity() {
         overflowMenu = ObsidianOverflowMenu(
             context = this,
             onPaste = { pasteFromClipboard() },
+            onOpenNotesVault = { startActivity(Intent(this, NotesActivity::class.java)) },
             onToggleGrouping = {
                 prefs.indianGrouping = !prefs.indianGrouping
                 renderExpressionAndPreview(evaluatePreview = !isSignatureShown && previewColorMode != PREVIEW_ERROR)

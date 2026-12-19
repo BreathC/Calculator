@@ -76,6 +76,7 @@
     <string name="msg_sci_off">Scientific mode off</string>
     <string name="msg_wide_sci_active">Scientific keys are expanded in wide layout</string>
     <string name="menu_paste">Paste expression</string>
+    <string name="menu_notes_vault">Notes Vault</string>
     <string name="menu_toggle_grouping">Toggle Indian grouping</string>
     <string name="menu_clear_memory">Clear memory</string>
     <string name="menu_about">Calculator v0.01</string>

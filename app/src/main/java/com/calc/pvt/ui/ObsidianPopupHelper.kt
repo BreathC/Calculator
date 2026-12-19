@@ -19,6 +19,7 @@ import com.calc.pvt.core.UiUtils
 class ObsidianOverflowMenu(
     private val context: Context,
     private val onPaste: () -> Unit,
+    private val onOpenNotesVault: () -> Unit,
     private val onToggleGrouping: () -> Unit,
     private val onClearMemory: () -> Unit
 ) {
@@ -45,6 +46,10 @@ class ObsidianOverflowMenu(
         container.addView(createMenuItem(context.getString(R.string.menu_paste)) {
             dismiss()
             onPaste()
+        })
+        container.addView(createMenuItem(context.getString(R.string.menu_notes_vault)) {
+            dismiss()
+            onOpenNotesVault()
         })
         container.addView(createMenuItem(groupingLabel) {
             dismiss()
