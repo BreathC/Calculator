@@ -1,6 +1,9 @@
 package com.calc.pvt.hub
 
 import android.content.Context
+import android.content.Intent
+import com.calc.pvt.converter.UnitConversionEngine
+import com.calc.pvt.converter.UnitConverterActivity
 
 /**
  * Explicit router dispatching all 12 Daily Tools and 16 Unit Converters while recording
@@ -20,8 +23,8 @@ object ToolRouter {
     ): DispatchResult {
         tracker.recordOpen(tool.id)
         return when (tool.category) {
-            ToolCategory.UNIT_CONVERTER -> routeUnitConverter(tool)
-            ToolCategory.DAILY_TOOL -> routeDailyTool(tool)
+            ToolCategory.UNIT_CONVERTER -> routeUnitConverter(context, tool)
+            ToolCategory.DAILY_TOOL -> routeDailyTool(context, tool)
         }
     }
 
@@ -34,30 +37,29 @@ object ToolRouter {
         return openTool(context, tool, tracker)
     }
 
-    private fun routeUnitConverter(tool: ToolItem): DispatchResult {
-        val routeKey = when (tool.id) {
-            ToolRegistry.CONV_LENGTH -> "converter:length"
-            ToolRegistry.CONV_WEIGHT -> "converter:weight"
-            ToolRegistry.CONV_TEMP -> "converter:temperature"
-            ToolRegistry.CONV_AREA -> "converter:area"
-            ToolRegistry.CONV_VOLUME -> "converter:volume"
-            ToolRegistry.CONV_SPEED -> "converter:speed"
-            ToolRegistry.CONV_TIME -> "converter:time"
-            ToolRegistry.CONV_DATA -> "converter:data"
-            ToolRegistry.CONV_ENERGY -> "converter:energy"
-            ToolRegistry.CONV_POWER -> "converter:power"
-            ToolRegistry.CONV_PRESSURE -> "converter:pressure"
-            ToolRegistry.CONV_ANGLE -> "converter:angle"
-            ToolRegistry.CONV_FREQUENCY -> "converter:frequency"
-            ToolRegistry.CONV_MILEAGE -> "converter:mileage"
-            ToolRegistry.CONV_FORCE -> "converter:force"
-            ToolRegistry.CONV_NUMERAL -> "converter:numeral"
-            else -> "converter:unknown"
+    private fun routeUnitConverter(context: Context, tool: ToolItem): DispatchResult {
+        val category = UnitConversionEngine.categoryFromToolId(tool.id)
+        if (category != null) {
+            val intent = Intent(context, UnitConverterActivity::class.java).apply {
+                putExtra(UnitConverterActivity.EXTRA_CATEGORY, category.name)
+            }
+            context.startActivity(intent)
+            return DispatchResult.Ready(tool, "converter:${category.name.lowercase()}")
         }
-        return DispatchResult.PendingModule(tool, routeKey)
+        return DispatchResult.PendingModule(tool, "converter:unknown")
     }
 
-    private fun routeDailyTool(tool: ToolItem): DispatchResult {
+    private fun routeDailyTool(context: Context, tool: ToolItem): DispatchResult {
+        if (tool.id == ToolRegistry.TOOL_CURRENCY) {
+            val category = UnitConversionEngine.categoryFromToolId(tool.id)
+            if (category != null) {
+                val intent = Intent(context, UnitConverterActivity::class.java).apply {
+                    putExtra(UnitConverterActivity.EXTRA_CATEGORY, category.name)
+                }
+                context.startActivity(intent)
+                return DispatchResult.Ready(tool, "tool:currency")
+            }
+        }
         val routeKey = when (tool.id) {
             ToolRegistry.TOOL_CURRENCY -> "tool:currency"
             ToolRegistry.TOOL_BMI -> "tool:bmi"
