@@ -55,9 +55,9 @@ class BackspaceKeyDrawable(
 
         val cx = bounds.left + w * 0.5f
         val cy = bounds.top + h * 0.5f
-        val iconW = minOf(w, h) * 0.56f
+        val iconW = minOf(w * 0.64f, h * 0.88f)
         val iconH = iconW * 0.72f
-        val stroke = (minOf(w, h) * 0.048f).coerceIn(2f, 5f)
+        val stroke = (iconW * 0.076f).coerceIn(2f, 8f)
         strokePaint.strokeWidth = stroke
 
         val left = cx - iconW * 0.5f

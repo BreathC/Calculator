@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -37,7 +38,9 @@ import com.calc.pvt.engine.CalculatorEngine
 import com.calc.pvt.engine.EvalResult
 import com.calc.pvt.engine.ExpressionEditor
 import com.calc.pvt.engine.NumberFormatter
+import com.calc.pvt.engine.ResponsiveMetricsCalculator
 import com.calc.pvt.history.HistoryRepository
+import com.calc.pvt.security.InternalVaultCodec
 import com.calc.pvt.ui.BackspaceKeyDrawable
 import com.calc.pvt.ui.NeuDrawable
 import java.math.BigDecimal
@@ -65,6 +68,8 @@ class FloatingOverlayService : Service() {
 
     private var rawExpression: String = ""
     private var lastPreviewText: String = ""
+    private var lastPreviewRawResult: String = ""
+    private var activeDraftHistoryId: String? = null
     private var isSignatureShown = false
     private var isErrorPreview = false
     private var justCommittedResult = false
@@ -79,12 +84,15 @@ class FloatingOverlayService : Service() {
 
     private var lastCornerBasicDp = -1f
     private var lastCornerSciDp = -1f
+    private var lastSliderThumbSizePx = -1
+    private var lastLayoutMetrics: OverlayLayoutMetrics? = null
 
     private var isBackspaceHeld = false
     private var touchSlopPx = 8
 
     private var colorTextPrimary = 0
     private var colorTextSecondary = 0
+    private var colorBackspaceNormal = 0
     private var colorAccentEquals = 0
     private var colorDangerCrimson = 0
     private var colorCanvasObsidian = 0
@@ -103,6 +111,10 @@ class FloatingOverlayService : Service() {
                 isBackspaceHeld = false
             }
         }
+    }
+
+    private val autoSaveRunnable = Runnable {
+        flushPendingAutoSaveDraft()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -173,6 +185,7 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        flushPendingAutoSaveDraft()
         cancelBackspaceRepeat()
         mainHandler.removeCallbacksAndMessages(null)
         releaseViewListeners()
@@ -183,6 +196,7 @@ class FloatingOverlayService : Service() {
     private fun cacheColors(ctx: Context) {
         colorTextPrimary = ContextCompat.getColor(ctx, R.color.text_primary)
         colorTextSecondary = ContextCompat.getColor(ctx, R.color.text_secondary)
+        colorBackspaceNormal = ContextCompat.getColor(ctx, R.color.backspace_normal)
         colorAccentEquals = ContextCompat.getColor(ctx, R.color.accent_equals)
         colorDangerCrimson = ContextCompat.getColor(ctx, R.color.danger_crimson)
         colorCanvasObsidian = ContextCompat.getColor(ctx, R.color.canvas_obsidian)
@@ -219,7 +233,7 @@ class FloatingOverlayService : Service() {
             binding.btnOv7, binding.btnOv8, binding.btnOv9,
             binding.btnOv4, binding.btnOv5, binding.btnOv6,
             binding.btnOv1, binding.btnOv2, binding.btnOv3,
-            binding.btnOv00, binding.btnOv0, binding.btnOvDot
+            binding.btnOv0, binding.btnOvDot
         )
         functionKeys = listOf(binding.btnOvAc, binding.btnOvSciKey, binding.btnOvPercent)
         operatorKeys = listOf(binding.btnOvDiv, binding.btnOvMul, binding.btnOvSub, binding.btnOvAdd)
@@ -361,8 +375,8 @@ class FloatingOverlayService : Service() {
 
         binding.btnOverlayBackspace.setImageDrawable(
             BackspaceKeyDrawable(
-                normalColor = colorTextPrimary,
-                pressedColor = colorTextSecondary
+                normalColor = colorBackspaceNormal,
+                pressedColor = colorAccentEquals
             )
         )
 
@@ -411,7 +425,6 @@ class FloatingOverlayService : Service() {
 
         val digitMap = mapOf(
             binding.btnOv0 to "0",
-            binding.btnOv00 to "00",
             binding.btnOv1 to "1",
             binding.btnOv2 to "2",
             binding.btnOv3 to "3",
@@ -466,8 +479,11 @@ class FloatingOverlayService : Service() {
 
         binding.btnOvAc.setOnClickListener {
             UiUtils.performHaptic(it)
+            flushPendingAutoSaveDraft()
+            activeDraftHistoryId = null
             rawExpression = ""
             lastPreviewText = ""
+            lastPreviewRawResult = ""
             isErrorPreview = false
             isSignatureShown = false
             justCommittedResult = false
@@ -653,12 +669,15 @@ class FloatingOverlayService : Service() {
 
     private fun onEqualsPressed() {
         if (rawExpression.isEmpty()) return
+        mainHandler.removeCallbacks(autoSaveRunnable)
 
         when (val sig = BrandSignatureHelper.checkOnEquals(rawExpression, isCleanInput = !justCommittedResult)) {
             is BrandSignatureHelper.CheckResult.SignatureMatch -> {
                 isSignatureShown = true
                 isErrorPreview = false
                 lastPreviewText = sig.message
+                lastPreviewRawResult = ""
+                activeDraftHistoryId = null
                 binding.tvOverlayPreview.text = sig.message
                 binding.tvOverlayPreview.setTextColor(colorAccentEquals)
                 return
@@ -675,37 +694,48 @@ class FloatingOverlayService : Service() {
                     decimalPrecision = prefs.decimalPrecision
                 )
                 prefs.lastCalcResult = formatted
-                historyRepository.saveCalculation(
+                historyRepository.finalizeCalculation(
+                    draftId = activeDraftHistoryId,
                     expression = rawExpression,
                     formattedResult = formatted,
                     rawResult = canonical,
                     isSignature = false,
                     isError = false
                 )
+                activeDraftHistoryId = null
                 rawExpression = canonical
                 justCommittedResult = true
                 isSignatureShown = false
                 isErrorPreview = false
                 lastPreviewText = ""
+                lastPreviewRawResult = ""
                 renderExpressionAndPreview(evaluatePreview = false)
             }
             is EvalResult.Error -> {
                 isSignatureShown = false
                 isErrorPreview = true
                 lastPreviewText = res.message
+                lastPreviewRawResult = ""
                 binding.tvOverlayPreview.text = res.message
                 binding.tvOverlayPreview.setTextColor(colorDangerCrimson)
             }
             EvalResult.Empty -> {
                 isErrorPreview = false
                 lastPreviewText = ""
+                lastPreviewRawResult = ""
                 binding.tvOverlayPreview.text = ""
             }
         }
     }
 
     private fun renderExpressionAndPreview(evaluatePreview: Boolean) {
-        binding.tvOverlayExpr.text = rawExpression
+        val shownExpr = if (rawExpression.isEmpty()) {
+            ""
+        } else {
+            NumberFormatter.formatExpressionNumbers(rawExpression, prefs.indianGrouping)
+        }
+        binding.tvOverlayExpr.text = shownExpr
+        lastLayoutMetrics?.let { applyOverlaySteppedExprSize(shownExpr, it) }
         binding.hsvOverlayExpr.post {
             if (isOverlayAttached) {
                 binding.hsvOverlayExpr.fullScroll(View.FOCUS_RIGHT)
@@ -713,6 +743,7 @@ class FloatingOverlayService : Service() {
         }
 
         if (!evaluatePreview) {
+            mainHandler.removeCallbacks(autoSaveRunnable)
             if (!isSignatureShown && !isErrorPreview) {
                 binding.tvOverlayPreview.text = lastPreviewText
                 binding.tvOverlayPreview.setTextColor(colorTextSecondary)
@@ -720,8 +751,10 @@ class FloatingOverlayService : Service() {
             return
         }
 
-        if (rawExpression.isEmpty()) {
+        if (rawExpression.isEmpty() || !hasOperationOrFunction(rawExpression)) {
+            mainHandler.removeCallbacks(autoSaveRunnable)
             lastPreviewText = ""
+            lastPreviewRawResult = ""
             isErrorPreview = false
             binding.tvOverlayPreview.text = ""
             return
@@ -736,20 +769,100 @@ class FloatingOverlayService : Service() {
                 )
                 isErrorPreview = false
                 lastPreviewText = formatted
+                lastPreviewRawResult = toCanonicalString(res.value)
                 binding.tvOverlayPreview.text = formatted
                 binding.tvOverlayPreview.setTextColor(colorTextSecondary)
+                scheduleDebouncedAutoSave()
             }
             is EvalResult.Error -> {
+                mainHandler.removeCallbacks(autoSaveRunnable)
                 isErrorPreview = true
                 lastPreviewText = res.message
+                lastPreviewRawResult = ""
                 binding.tvOverlayPreview.text = res.message
                 binding.tvOverlayPreview.setTextColor(colorDangerCrimson)
             }
             EvalResult.Empty -> {
+                mainHandler.removeCallbacks(autoSaveRunnable)
                 isErrorPreview = false
                 lastPreviewText = ""
+                lastPreviewRawResult = ""
                 binding.tvOverlayPreview.text = ""
             }
+        }
+    }
+
+    private fun applyOverlaySteppedExprSize(shownExpr: String, metrics: OverlayLayoutMetrics) {
+        var targetSp = FloatingOverlayBoundsCalculator.steppedExpressionTextSp(shownExpr.length, metrics)
+        binding.tvOverlayExpr.setTextSize(TypedValue.COMPLEX_UNIT_SP, targetSp)
+
+        val containerW = binding.hsvOverlayExpr.width
+        val availW = if (containerW > 0) {
+            (containerW - binding.tvOverlayExpr.paddingLeft - binding.tvOverlayExpr.paddingRight).toFloat()
+        } else {
+            (metrics.widthPx - UiUtils.dpToPx(this, 16f) - metrics.displayPaddingHPx * 2 - UiUtils.dpToPx(this, 6f))
+                .coerceAtLeast(1)
+                .toFloat()
+        }
+        if (availW > 0f && shownExpr.isNotEmpty()) {
+            val paint = binding.tvOverlayExpr.paint
+            while (targetSp > metrics.exprMinTextSp && paint.measureText(shownExpr) > availW) {
+                targetSp = (targetSp - 1.5f).coerceAtLeast(metrics.exprMinTextSp)
+                binding.tvOverlayExpr.setTextSize(TypedValue.COMPLEX_UNIT_SP, targetSp)
+            }
+        }
+    }
+
+    private fun hasOperationOrFunction(expr: String): Boolean {
+        for (i in expr.indices) {
+            val ch = expr[i]
+            if (ch == '+' || ch == '×' || ch == '÷' || ch == '^' ||
+                ch == '%' || ch == '!' || ch == '²' || ch == '³' ||
+                ch == '(' || ch == ')' || ch == '|' || ch == 'π' ||
+                ch == '√' || ch == '∛' || ch.isLetter()
+            ) {
+                return true
+            }
+            if ((ch == '−' || ch == '-') && i > 0) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun shouldAutoSaveHistory(): Boolean {
+        if (rawExpression.isBlank()) return false
+        if (InternalVaultCodec.matchesSignatureTrigger(rawExpression)) return false
+        if (!hasOperationOrFunction(rawExpression)) return false
+        if (isSignatureShown || isErrorPreview) return false
+        if (lastPreviewText.isBlank() || lastPreviewRawResult.isBlank()) return false
+        return historyRepository.isValidForHistory(
+            expression = rawExpression,
+            formattedResult = lastPreviewText,
+            rawResult = lastPreviewRawResult,
+            isSignature = false,
+            isError = false
+        )
+    }
+
+    private fun scheduleDebouncedAutoSave() {
+        mainHandler.removeCallbacks(autoSaveRunnable)
+        if (shouldAutoSaveHistory()) {
+            mainHandler.postDelayed(autoSaveRunnable, AUTO_SAVE_DEBOUNCE_MS)
+        }
+    }
+
+    private fun flushPendingAutoSaveDraft() {
+        mainHandler.removeCallbacks(autoSaveRunnable)
+        if (!shouldAutoSaveHistory()) return
+        val saved = historyRepository.upsertDraft(
+            draftId = activeDraftHistoryId,
+            expression = rawExpression,
+            formattedResult = lastPreviewText,
+            rawResult = lastPreviewRawResult
+        )
+        if (saved != null) {
+            activeDraftHistoryId = saved.id
         }
     }
 
@@ -766,6 +879,7 @@ class FloatingOverlayService : Service() {
             requestedY = currentY,
             isScientificMode = isScientificMode
         )
+        lastLayoutMetrics = metrics
 
         currentWidthPx = metrics.widthPx
         currentHeightPx = metrics.heightPx
@@ -777,26 +891,47 @@ class FloatingOverlayService : Service() {
         layoutParams.x = currentX
         layoutParams.y = currentY
 
-        // Top drag bar + icons
+        // Top drag bar + proportional icons + scaled opacity slider
         binding.overlayTopDragBar.layoutParams?.let { lp ->
             lp.height = metrics.headerHeightPx
             binding.overlayTopDragBar.layoutParams = lp
         }
+        binding.btnOverlaySciToggle.layoutParams?.let { lp ->
+            lp.width = metrics.sciToggleWidthPx
+            lp.height = metrics.sciToggleHeightPx
+            binding.btnOverlaySciToggle.layoutParams = lp
+        }
+        binding.btnOverlaySciToggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.sciToggleTextSp)
+
+        val topPad = ((metrics.headerIconSizePx - metrics.topBarIconVisualPx) / 2).coerceAtLeast(1)
         listOf(binding.btnOverlayExpand, binding.btnOverlayClose).forEach { btn ->
             btn.layoutParams?.let { lp ->
                 lp.width = metrics.headerIconSizePx
                 lp.height = metrics.headerIconSizePx
                 btn.layoutParams = lp
             }
+            btn.setPadding(topPad, topPad, topPad, topPad)
+        }
+
+        if (lastSliderThumbSizePx != metrics.sliderThumbSizePx) {
+            lastSliderThumbSizePx = metrics.sliderThumbSizePx
+            val thumb = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setSize(metrics.sliderThumbSizePx, metrics.sliderThumbSizePx)
+                setColor(colorAccentEquals)
+            }
+            binding.seekOverlayOpacity.thumb = thumb
+            binding.seekOverlayOpacity.minHeight = metrics.sliderTrackHeightPx
+            binding.seekOverlayOpacity.maxHeight = metrics.sliderTrackHeightPx
         }
 
         binding.overlayDisplayBasin.setPadding(
-            UiUtils.dpToPx(this, 10f),
-            metrics.displayPaddingV,
-            UiUtils.dpToPx(this, 10f),
-            metrics.displayPaddingV
+            metrics.displayPaddingHPx,
+            metrics.displayPaddingVPx,
+            metrics.displayPaddingHPx,
+            metrics.displayPaddingVPx
         )
-        binding.tvOverlayExpr.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.exprTextSp)
+        applyOverlaySteppedExprSize(binding.tvOverlayExpr.text?.toString().orEmpty(), metrics)
         binding.tvOverlayPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.previewTextSp)
 
         binding.overlayUtilityRow.layoutParams?.let { lp ->
@@ -804,10 +939,39 @@ class FloatingOverlayService : Service() {
             binding.overlayUtilityRow.layoutParams = lp
         }
 
+        val copyPadH = ((metrics.copyBtnWidthPx - metrics.copyIconVisualPx) / 2).coerceAtLeast(1)
+        val copyPadV = ((metrics.copyBtnHeightPx - metrics.copyIconVisualPx) / 2).coerceAtLeast(1)
+        binding.btnOverlayCopy.layoutParams?.let { lp ->
+            lp.width = metrics.copyBtnWidthPx
+            lp.height = metrics.copyBtnHeightPx
+            binding.btnOverlayCopy.layoutParams = lp
+        }
+        binding.btnOverlayCopy.setPadding(copyPadH, copyPadV, copyPadH, copyPadV)
+
+        binding.btnOverlayBackspace.layoutParams?.let { lp ->
+            lp.width = metrics.backspaceWidthPx
+            lp.height = metrics.backspaceHeightPx
+            binding.btnOverlayBackspace.layoutParams = lp
+        }
+        binding.btnOverlayBackspace.setPadding(
+            metrics.backspacePadHPx,
+            metrics.backspacePadVPx,
+            metrics.backspacePadHPx,
+            metrics.backspacePadVPx
+        )
+
         binding.overlayFooterBar.layoutParams?.let { lp ->
             lp.height = metrics.footerHeightPx
             binding.overlayFooterBar.layoutParams = lp
         }
+        val resizePadH = ((metrics.resizeBtnWidthPx - metrics.resizeIconVisualPx) / 2).coerceAtLeast(1)
+        val resizePadV = ((metrics.footerHeightPx - metrics.resizeIconVisualPx) / 2).coerceAtLeast(1)
+        binding.btnOverlayResize.layoutParams?.let { lp ->
+            lp.width = metrics.resizeBtnWidthPx
+            lp.height = metrics.footerHeightPx
+            binding.btnOverlayResize.layoutParams = lp
+        }
+        binding.btnOverlayResize.setPadding(resizePadH, resizePadV, resizePadH, resizePadV)
 
         // Apply gap & scaled height to Scientific rows
         val sciRows = listOf(binding.ovSciRow1, binding.ovSciRow2, binding.ovSciRow3)
@@ -830,6 +994,16 @@ class FloatingOverlayService : Service() {
                 row.layoutParams = lp
             }
             applyGapBetweenChildren(row, metrics.keyGapPx)
+        }
+
+        // Apply spacebar-style wide 0 width aligned flush with Columns 1 + 2
+        val keypadRowW = (currentWidthPx - UiUtils.dpToPx(this, 16f)).coerceAtLeast(1)
+        val wideZeroPx = ResponsiveMetricsCalculator.computeWideZeroGapOnlyWidthPx(keypadRowW, metrics.keyGapPx)
+        (binding.btnOv0.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.width = wideZeroPx
+            lp.weight = 0f
+            lp.marginEnd = metrics.keyGapPx
+            binding.btnOv0.layoutParams = lp
         }
 
         // Scale typography cleanly
@@ -873,6 +1047,8 @@ class FloatingOverlayService : Service() {
     }
 
     private fun expandToMainApp() {
+        flushPendingAutoSaveDraft()
+        activeDraftHistoryId = null
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -993,5 +1169,6 @@ class FloatingOverlayService : Service() {
         private const val MIN_OVERLAY_ALPHA = 0.30f
         private const val BACKSPACE_REPEAT_INITIAL_DELAY_MS = 380L
         private const val BACKSPACE_REPEAT_MS = 65L
+        private const val AUTO_SAVE_DEBOUNCE_MS = 700L
     }
 }

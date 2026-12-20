@@ -74,21 +74,40 @@
             android:id="@+id/displayBasin"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_marginStart="3dp"
             android:layout_marginTop="2dp"
+            android:layout_marginEnd="3dp"
             android:layout_weight="0.88"
             android:background="@drawable/bg_display_basin"
             android:gravity="bottom"
             android:minHeight="68dp"
             android:orientation="vertical"
-            android:paddingStart="18dp"
+            android:paddingStart="11dp"
             android:paddingTop="8dp"
-            android:paddingEnd="18dp"
+            android:paddingEnd="11dp"
             android:paddingBottom="10dp">
+
+            <androidx.appcompat.widget.AppCompatTextView
+                android:id="@+id/tvLastCalculation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="3dp"
+                android:ellipsize="start"
+                android:gravity="end|center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:text=" "
+                android:textColor="@color/text_last_calc"
+                android:textSize="12sp"
+                android:visibility="invisible" />
 
             <HorizontalScrollView
                 android:id="@+id/hsvExpression"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:fillViewport="true"
                 android:overScrollMode="never"
                 android:scrollbars="none">
@@ -100,6 +119,8 @@
                     android:layout_gravity="end"
                     android:gravity="end|center_vertical"
                     android:includeFontPadding="false"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="2dp"
                     android:singleLine="true"
                     android:text="@string/key_0"
                     android:textColor="@color/text_primary"
@@ -111,9 +132,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:ellipsize="start"
+                android:ellipsize="end"
                 android:gravity="end|center_vertical"
                 android:includeFontPadding="false"
+                android:maxLines="1"
                 android:singleLine="true"
                 android:textColor="@color/text_secondary"
                 android:textSize="17sp" />
@@ -123,80 +145,86 @@
         <LinearLayout
             android:id="@+id/utilityMemoryBar"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="3dp"
             android:layout_marginTop="6dp"
+            android:layout_marginEnd="3dp"
             android:layout_marginBottom="4dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <androidx.appcompat.widget.AppCompatTextView
                 android:id="@+id/btnMc"
-                android:layout_width="44dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="6dp"
+                android:layout_width="43dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="5dp"
                 android:background="@drawable/bg_memory_pill"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:includeFontPadding="false"
+                android:letterSpacing="0.02"
                 android:padding="0dp"
                 android:text="@string/mem_clear"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp"
+                android:textColor="@color/memory_text_inactive"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <androidx.appcompat.widget.AppCompatTextView
                 android:id="@+id/btnMr"
-                android:layout_width="44dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="6dp"
+                android:layout_width="43dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="5dp"
                 android:background="@drawable/bg_memory_pill"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:includeFontPadding="false"
+                android:letterSpacing="0.02"
                 android:padding="0dp"
                 android:text="@string/mem_recall"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp"
+                android:textColor="@color/memory_text_inactive"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <androidx.appcompat.widget.AppCompatTextView
                 android:id="@+id/btnMPlus"
-                android:layout_width="44dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="6dp"
+                android:layout_width="43dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="5dp"
                 android:background="@drawable/bg_memory_pill"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:includeFontPadding="false"
+                android:letterSpacing="0.02"
                 android:padding="0dp"
                 android:text="@string/mem_add"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp"
+                android:textColor="@color/memory_text_inactive"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <androidx.appcompat.widget.AppCompatTextView
                 android:id="@+id/btnMMinus"
-                android:layout_width="44dp"
-                android:layout_height="36dp"
+                android:layout_width="43dp"
+                android:layout_height="28dp"
                 android:layout_marginEnd="10dp"
                 android:background="@drawable/bg_memory_pill"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:includeFontPadding="false"
+                android:letterSpacing="0.02"
                 android:padding="0dp"
                 android:text="@string/mem_sub"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp"
+                android:textColor="@color/memory_text_inactive"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <androidx.appcompat.widget.AppCompatTextView
                 android:id="@+id/btnDegRad"
-                android:layout_width="54dp"
-                android:layout_height="36dp"
+                android:layout_width="50dp"
+                android:layout_height="28dp"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
@@ -204,7 +232,7 @@
                 android:padding="0dp"
                 android:text="@string/sci_deg"
                 android:textColor="@color/accent_equals"
-                android:textSize="13sp"
+                android:textSize="11.5sp"
                 android:textStyle="bold" />
 
             <Space
@@ -214,22 +242,25 @@
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btnCopy"
-                android:layout_width="44dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="4dp"
+                android:layout_width="38dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="6dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/cd_copy_result"
-                android:padding="9dp"
+                android:padding="8dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_copy" />
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btnBackspace"
-                android:layout_width="48dp"
-                android:layout_height="40dp"
+                android:layout_width="50dp"
+                android:layout_height="38dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/cd_backspace"
-                android:padding="7dp"
+                android:paddingStart="5dp"
+                android:paddingTop="3.5dp"
+                android:paddingEnd="5dp"
+                android:paddingBottom="3.5dp"
                 android:scaleType="centerInside" />
         </LinearLayout>
 
@@ -822,8 +853,9 @@
                         android:textSize="22sp" />
                 </LinearLayout>
 
-                <!-- Row 5: 00, 0, ., = -->
+                <!-- Row 5: Wide 0, ., = -->
                 <LinearLayout
+                    android:id="@+id/basicRow5"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_weight="1"
@@ -832,26 +864,11 @@
                     android:orientation="horizontal">
 
                     <androidx.appcompat.widget.AppCompatTextView
-                        android:id="@+id/btn00"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_margin="2.5dp"
-                        android:layout_weight="1"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:padding="0dp"
-                        android:text="@string/key_00"
-                        android:textColor="@color/text_primary"
-                        android:textSize="19sp" />
-
-                    <androidx.appcompat.widget.AppCompatTextView
                         android:id="@+id/btn0"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_margin="2.5dp"
-                        android:layout_weight="1"
+                        android:layout_weight="2"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"

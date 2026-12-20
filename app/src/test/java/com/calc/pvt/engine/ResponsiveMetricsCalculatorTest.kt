@@ -117,4 +117,43 @@ class ResponsiveMetricsCalculatorTest {
         assertEquals(WindowHeightTier.TIER_3_COMPACT_SPLIT, trueWide.tier)
         assertTrue(trueWide.wideLandscapeAllowed)
     }
+
+    @Test
+    fun upgradePack1_wideZeroWidthAndDisplayMemoryBackspaceMetrics() {
+        // 1. Margin-based row (412dp -> 400px row, 4px margin each side): single key = (400 - 32)/4 = 92, wide0 = 2*92 + 8 = 192
+        val rowW = 400
+        val m = 4
+        val wideZero = ResponsiveMetricsCalculator.computeWideZeroWidthPx(rowW, m)
+        assertEquals(192, wideZero)
+        // Remaining 2 keys (. and =) share (400 - 6*4 - 192) = 184 -> 92 each (flush!)
+        assertEquals(92, (rowW - 6 * m - wideZero) / 2)
+
+        // Gap-only row (FloatingOverlayService): 400px row, 8px gap -> single key = (400 - 24)/4 = 94, wide0 = 188 + 8 = 196
+        val overlayWideZero = ResponsiveMetricsCalculator.computeWideZeroGapOnlyWidthPx(400, 8)
+        assertEquals(196, overlayWideZero)
+        assertEquals(94, (400 - 2 * 8 - overlayWideZero) / 2)
+
+        // 2. All 4 tiers: tightened display padding, sleeker MC pills, larger Backspace & stepped text size
+        val t1 = ResponsiveMetricsCalculator.calculate(412f, 820f, isScientificExpanded = false)
+        val t2 = ResponsiveMetricsCalculator.calculate(412f, 500f, isScientificExpanded = false)
+        val t3 = ResponsiveMetricsCalculator.calculate(412f, 380f, isScientificExpanded = false)
+        val t4 = ResponsiveMetricsCalculator.calculate(300f, 290f, isScientificExpanded = false)
+
+        assertTrue(t1.displayMarginHDp <= 4f && t1.displayPadHDp <= 12f)
+        assertTrue(t1.memoryPillHeightDp in 30f..32f)
+        assertTrue(t1.backspaceWidthDp >= 52f && t1.backspaceHeightDp >= 38f)
+        assertTrue(t1.backspaceWidthDp > t1.copyButtonWidthDp)
+
+        assertTrue(t2.memoryPillHeightDp < t1.memoryPillHeightDp)
+        assertTrue(t3.memoryPillHeightDp < t2.memoryPillHeightDp)
+        assertTrue(t4.memoryPillHeightDp <= t3.memoryPillHeightDp)
+
+        assertTrue(t1.lastCalcTextSp > t2.lastCalcTextSp && t2.lastCalcTextSp > t3.lastCalcTextSp && t3.lastCalcTextSp > t4.lastCalcTextSp)
+
+        // Stepped expression reduction steps down cleanly for 18+ digit expressions
+        val shortSp = ResponsiveMetricsCalculator.computeSteppedExpressionTextSp(5, t1)
+        val longSp = ResponsiveMetricsCalculator.computeSteppedExpressionTextSp(20, t1)
+        assertEquals(t1.expressionTextSp, shortSp, 0.001f)
+        assertTrue(longSp < shortSp && longSp >= t1.expressionMinTextSp)
+    }
 }

@@ -47,12 +47,14 @@ import com.calc.pvt.hub.ToolsHubActivity
 import com.calc.pvt.notes.NotesActivity
 import com.calc.pvt.overlay.FloatingOverlayService
 import com.calc.pvt.settings.SettingsActivity
+import com.calc.pvt.security.InternalVaultCodec
 import com.calc.pvt.ui.BackspaceKeyDrawable
 import com.calc.pvt.ui.NeuDrawable
 import com.calc.pvt.ui.ObsidianOverflowMenu
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Primary Calculator Activity with Unified 4-Tier Window-Bounds Responsive Engine,
@@ -91,6 +93,10 @@ class MainActivity : AppCompatActivity() {
 
     private var rawExpression: String = ""
     private var lastPreviewText: String = ""
+    private var lastPreviewRawResult: String = ""
+    private var lastCalculationText: String = ""
+    private var lastCalculationResultText: String = ""
+    private var activeDraftHistoryId: String? = null
     private var previewColorMode: Int = PREVIEW_NORMAL
     private var isScientificMode: Boolean = false
     private var isInvMode: Boolean = false
@@ -104,8 +110,13 @@ class MainActivity : AppCompatActivity() {
 
     private var colorTextPrimary: Int = 0
     private var colorTextSecondary: Int = 0
+    private var colorMemoryInactive: Int = 0
+    private var colorBackspaceNormal: Int = 0
     private var colorAccentEquals: Int = 0
     private var colorDangerCrimson: Int = 0
+
+    private var lastResponsiveMetrics: ResponsiveMetrics? = null
+    private var lastWideZeroWidthPx: Int = -1
 
     private lateinit var invInactiveDrawable: NeuDrawable
     private lateinit var invActiveDrawable: NeuDrawable
@@ -147,6 +158,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val autoSaveRunnable = Runnable {
+        flushPendingAutoSaveDraft()
+    }
+
     private val hideSnackbarRunnable = Runnable {
         val snackbar = binding.tvSnackbar
         if (areSystemAnimationsEnabled()) {
@@ -186,6 +201,7 @@ class MainActivity : AppCompatActivity() {
         setupResponsiveListeners()
 
         updateMemoryIndicators()
+        renderLastCalculationBanner()
         applyResponsiveWindowMetrics(force = true)
         applyScientificTrayState(animate = false)
         updateInvModeUi()
@@ -219,6 +235,11 @@ class MainActivity : AppCompatActivity() {
         UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
         applyResponsiveWindowMetrics(force = true)
         updateMemoryIndicators()
+        if (historyRepository.size() == 0 && lastCalculationText.isNotEmpty()) {
+            lastCalculationText = ""
+            lastCalculationResultText = ""
+            renderLastCalculationBanner()
+        }
         renderExpressionAndPreview(evaluatePreview = !isSignatureShown && previewColorMode != PREVIEW_ERROR)
     }
 
@@ -233,6 +254,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        flushPendingAutoSaveDraft()
         cancelBackspaceRepeat()
         overflowMenu.dismiss()
         mainHandler.removeCallbacks(hideSnackbarRunnable)
@@ -241,8 +263,14 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        flushPendingAutoSaveDraft()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         cancelBackspaceRepeat()
+        mainHandler.removeCallbacks(autoSaveRunnable)
         mainHandler.removeCallbacksAndMessages(null)
         overflowMenu.dismiss()
         super.onDestroy()
@@ -252,6 +280,10 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_EXPRESSION, rawExpression)
         outState.putString(STATE_PREVIEW_TEXT, lastPreviewText)
+        outState.putString(STATE_PREVIEW_RAW_RESULT, lastPreviewRawResult)
+        outState.putString(STATE_LAST_CALC_TEXT, lastCalculationText)
+        outState.putString(STATE_LAST_CALC_RESULT, lastCalculationResultText)
+        outState.putString(STATE_ACTIVE_DRAFT_ID, activeDraftHistoryId)
         outState.putInt(STATE_PREVIEW_MODE, previewColorMode)
         outState.putBoolean(STATE_SCI_MODE, isScientificMode)
         outState.putBoolean(STATE_INV_MODE, isInvMode)
@@ -263,6 +295,8 @@ class MainActivity : AppCompatActivity() {
     private fun cacheThemeColors() {
         colorTextPrimary = ContextCompat.getColor(this, R.color.text_primary)
         colorTextSecondary = ContextCompat.getColor(this, R.color.text_secondary)
+        colorMemoryInactive = ContextCompat.getColor(this, R.color.memory_text_inactive)
+        colorBackspaceNormal = ContextCompat.getColor(this, R.color.backspace_normal)
         colorAccentEquals = ContextCompat.getColor(this, R.color.accent_equals)
         colorDangerCrimson = ContextCompat.getColor(this, R.color.danger_crimson)
     }
@@ -272,7 +306,7 @@ class MainActivity : AppCompatActivity() {
             binding.btn7, binding.btn8, binding.btn9,
             binding.btn4, binding.btn5, binding.btn6,
             binding.btn1, binding.btn2, binding.btn3,
-            binding.btn00, binding.btn0, binding.btnDot
+            binding.btn0, binding.btnDot
         )
         functionKeys = listOf(binding.btnAc, binding.btnSciToggle, binding.btnPercent)
         operatorKeys = listOf(binding.btnDiv, binding.btnMul, binding.btnSub, binding.btnAdd)
@@ -294,11 +328,16 @@ class MainActivity : AppCompatActivity() {
             } else {
                 AngleMode.DEG
             }
+            loadLastCalculationFromHistory()
             return
         }
 
         rawExpression = savedInstanceState.getString(STATE_EXPRESSION, "")
         lastPreviewText = savedInstanceState.getString(STATE_PREVIEW_TEXT, "")
+        lastPreviewRawResult = savedInstanceState.getString(STATE_PREVIEW_RAW_RESULT, "")
+        lastCalculationText = savedInstanceState.getString(STATE_LAST_CALC_TEXT, "")
+        lastCalculationResultText = savedInstanceState.getString(STATE_LAST_CALC_RESULT, "")
+        activeDraftHistoryId = savedInstanceState.getString(STATE_ACTIVE_DRAFT_ID, null)
         previewColorMode = savedInstanceState.getInt(STATE_PREVIEW_MODE, PREVIEW_NORMAL)
         isScientificMode = savedInstanceState.getBoolean(STATE_SCI_MODE, false)
         isInvMode = savedInstanceState.getBoolean(STATE_INV_MODE, false)
@@ -326,6 +365,14 @@ class MainActivity : AppCompatActivity() {
                 lastMeasuredRootWidthPx = w
                 lastMeasuredRootHeightPx = h
                 applyResponsiveWindowMetrics(force = false)
+            }
+        }
+
+        binding.basicKeypad.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            val newW = right - left
+            val oldW = oldRight - oldLeft
+            if (newW > 0 && newW != oldW) {
+                lastResponsiveMetrics?.let { applyWideZeroWidth(it, forceUpdate = true) }
             }
         }
     }
@@ -370,6 +417,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyMetricsToViews(metrics: ResponsiveMetrics) {
+        lastResponsiveMetrics = metrics
         val sidePanel = binding.sciWidePanel
         isWideLandscapeActive = sidePanel != null && metrics.wideLandscapeAllowed
         sidePanel?.visibility = if (metrics.wideLandscapeAllowed) View.VISIBLE else View.GONE
@@ -392,18 +440,28 @@ class MainActivity : AppCompatActivity() {
             btn.setPadding(topIconPad, topIconPad, topIconPad, topIconPad)
         }
 
-        // Display Basin
+        // Display Basin (tightened outer horizontal margin & inner padding)
+        val dispMarginH = UiUtils.dpToPx(this, metrics.displayMarginHDp)
         binding.displayBasin.minimumHeight = UiUtils.dpToPx(this, metrics.displayMinHeightDp)
         (binding.displayBasin.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.weight = metrics.displayWeight
+            lp.marginStart = dispMarginH
+            lp.marginEnd = dispMarginH
             binding.displayBasin.layoutParams = lp
         }
         val dispPadH = UiUtils.dpToPx(this, metrics.displayPadHDp)
         val dispPadV = UiUtils.dpToPx(this, metrics.displayPadVDp)
         binding.displayBasin.setPadding(dispPadH, dispPadV, dispPadH, dispPadV)
 
+        binding.tvLastCalculation.includeFontPadding = false
+        binding.tvLastCalculation.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.lastCalcTextSp)
+        (binding.tvLastCalculation.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.bottomMargin = UiUtils.dpToPx(this, metrics.lastCalcMarginBottomDp)
+            binding.tvLastCalculation.layoutParams = lp
+        }
+
         binding.tvExpression.includeFontPadding = false
-        binding.tvExpression.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.expressionTextSp)
+        applyDynamicExpressionTextSize(binding.tvExpression.text?.toString().orEmpty(), metrics)
         binding.tvPreview.includeFontPadding = false
         binding.tvPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.previewTextSp)
         (binding.tvPreview.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
@@ -411,10 +469,12 @@ class MainActivity : AppCompatActivity() {
             binding.tvPreview.layoutParams = lp
         }
 
-        // Utility & Memory Bar
+        // Utility & Memory Bar (sleeker MC/MR/M+/M- pills, balanced Copy & enlarged Backspace)
         val memBarH = UiUtils.dpToPx(this, metrics.memoryBarHeightDp)
         (binding.utilityMemoryBar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.height = memBarH
+            lp.marginStart = dispMarginH
+            lp.marginEnd = dispMarginH
             lp.topMargin = UiUtils.dpToPx(this, metrics.memoryBarMarginTopDp)
             lp.bottomMargin = UiUtils.dpToPx(this, metrics.memoryBarMarginBottomDp)
             binding.utilityMemoryBar.layoutParams = lp
@@ -432,24 +492,29 @@ class MainActivity : AppCompatActivity() {
             }
             pill.setPadding(0, 0, 0, 0)
             pill.includeFontPadding = false
+            pill.letterSpacing = 0.02f
             pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.memoryTextSp)
         }
 
-        val utilIconH = memBarH
-        val copyW = UiUtils.dpToPx(this, metrics.memoryBarHeightDp.coerceAtLeast(36f))
-        val backW = UiUtils.dpToPx(this, (metrics.memoryBarHeightDp + 4f).coerceAtLeast(40f))
-        val copyPad = UiUtils.dpToPx(this, (metrics.memoryBarHeightDp * 0.24f).coerceIn(6f, 11f))
-        val backPad = UiUtils.dpToPx(this, (metrics.memoryBarHeightDp * 0.18f).coerceIn(4f, 8f))
-        binding.btnCopy.layoutParams = binding.btnCopy.layoutParams.apply {
+        val copyW = UiUtils.dpToPx(this, metrics.copyButtonWidthDp)
+        val copyH = UiUtils.dpToPx(this, metrics.copyButtonHeightDp)
+        val copyPad = UiUtils.dpToPx(this, metrics.copyButtonPaddingDp)
+        val backW = UiUtils.dpToPx(this, metrics.backspaceWidthDp)
+        val backH = UiUtils.dpToPx(this, metrics.backspaceHeightDp)
+        val backPadH = UiUtils.dpToPx(this, metrics.backspacePadHDp)
+        val backPadV = UiUtils.dpToPx(this, metrics.backspacePadVDp)
+        val copyGapEnd = UiUtils.dpToPx(this, 6f)
+        binding.btnCopy.layoutParams = (binding.btnCopy.layoutParams as LinearLayout.LayoutParams).apply {
             width = copyW
-            height = utilIconH
+            height = copyH
+            marginEnd = copyGapEnd
         }
         binding.btnCopy.setPadding(copyPad, copyPad, copyPad, copyPad)
-        binding.btnBackspace.layoutParams = binding.btnBackspace.layoutParams.apply {
+        binding.btnBackspace.layoutParams = (binding.btnBackspace.layoutParams as LinearLayout.LayoutParams).apply {
             width = backW
-            height = utilIconH
+            height = backH
         }
-        binding.btnBackspace.setPadding(backPad, backPad, backPad, backPad)
+        binding.btnBackspace.setPadding(backPadH, backPadV, backPadH, backPadV)
 
         // Scientific Tray & Keys
         binding.scientificTray?.let { tray ->
@@ -475,7 +540,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (isWideLandscapeActive) {
             (binding.btnDegRad.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-                lp.width = UiUtils.dpToPx(this, (metrics.memoryPillWidthDp + 10f))
+                lp.width = UiUtils.dpToPx(this, (metrics.memoryPillWidthDp + 8f))
                 lp.height = pillH
                 lp.setMargins(pillGap, 0, 0, 0)
                 binding.btnDegRad.layoutParams = lp
@@ -492,8 +557,39 @@ class MainActivity : AppCompatActivity() {
         applyBasicKeyStyle(functionKeys, basicMargin, metrics.basicKeyFunctionTextSp)
         applyBasicKeyStyle(operatorKeys, basicMargin, metrics.basicKeyOperatorTextSp)
         applyBasicKeyStyle(listOf(binding.btnEquals), basicMargin, metrics.basicKeyEqualsTextSp)
+        applyWideZeroWidth(metrics, forceUpdate = false)
 
         applyKeyBackgroundsIfNeeded(metrics.basicKeyCornerRadiusDp, metrics.sciKeyCornerRadiusDp)
+    }
+
+    private fun applyWideZeroWidth(metrics: ResponsiveMetrics, forceUpdate: Boolean) {
+        val basicMargin = UiUtils.dpToPx(this, metrics.basicKeyMarginDp)
+        val measuredKeypadW = binding.basicKeypad.width
+        val rowWidthPx = if (measuredKeypadW > 0) {
+            measuredKeypadW
+        } else {
+            val usableInnerW = (lastAppliedUsableWidthPx - UiUtils.dpToPx(this, metrics.containerPaddingHDp) * 2)
+                .coerceAtLeast(1)
+            if (isWideLandscapeActive) {
+                val gap = UiUtils.dpToPx(this, 6f)
+                ((usableInnerW - gap) * (4f / 7f)).roundToInt().coerceAtLeast(1)
+            } else {
+                usableInnerW
+            }
+        }
+        val wideZeroPx = ResponsiveMetricsCalculator.computeWideZeroWidthPx(rowWidthPx, basicMargin)
+        if (!forceUpdate && wideZeroPx == lastWideZeroWidthPx &&
+            binding.btn0.layoutParams.width == wideZeroPx
+        ) {
+            return
+        }
+        lastWideZeroWidthPx = wideZeroPx
+        (binding.btn0.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.width = wideZeroPx
+            lp.weight = 0f
+            lp.setMargins(basicMargin, basicMargin, basicMargin, basicMargin)
+            binding.btn0.layoutParams = lp
+        }
     }
 
     private fun applyBasicKeyStyle(
@@ -550,9 +646,18 @@ class MainActivity : AppCompatActivity() {
     private fun setupTopBar() {
         overflowMenu = ObsidianOverflowMenu(
             context = this,
-            onOpenNotes = { startActivity(Intent(this, NotesActivity::class.java)) },
-            onOpenHistory = { historyLauncher.launch(Intent(this, HistoryActivity::class.java)) },
-            onOpenSettings = { startActivity(Intent(this, SettingsActivity::class.java)) }
+            onOpenNotes = {
+                flushPendingAutoSaveDraft()
+                startActivity(Intent(this, NotesActivity::class.java))
+            },
+            onOpenHistory = {
+                flushPendingAutoSaveDraft()
+                historyLauncher.launch(Intent(this, HistoryActivity::class.java))
+            },
+            onOpenSettings = {
+                flushPendingAutoSaveDraft()
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
         )
 
         attachTactileFeedback(binding.btnToolsHub)
@@ -562,6 +667,7 @@ class MainActivity : AppCompatActivity() {
 
         attachTactileFeedback(binding.btnHistory)
         binding.btnHistory.setOnClickListener {
+            flushPendingAutoSaveDraft()
             historyLauncher.launch(Intent(this, HistoryActivity::class.java))
         }
 
@@ -573,6 +679,14 @@ class MainActivity : AppCompatActivity() {
         attachTactileFeedback(binding.btnOverflowMenu)
         binding.btnOverflowMenu.setOnClickListener { anchor ->
             overflowMenu.show(anchor)
+        }
+
+        binding.tvLastCalculation.setOnClickListener { view ->
+            if (lastCalculationText.isEmpty() || lastCalculationResultText.isEmpty()) return@setOnClickListener
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Last Result", lastCalculationResultText))
+            UiUtils.performConfirmHaptic(view)
+            showSnackbar(getString(R.string.msg_copied))
         }
     }
 
@@ -595,8 +709,8 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnBackspace.setImageDrawable(
             BackspaceKeyDrawable(
-                normalColor = colorTextPrimary,
-                pressedColor = colorTextSecondary
+                normalColor = colorBackspaceNormal,
+                pressedColor = colorAccentEquals
             )
         )
 
@@ -642,7 +756,6 @@ class MainActivity : AppCompatActivity() {
     private fun setupKeypadListeners() {
         val digitMap = mapOf(
             binding.btn0 to "0",
-            binding.btn00 to "00",
             binding.btn1 to "1",
             binding.btn2 to "2",
             binding.btn3 to "3",
@@ -959,8 +1072,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onAllClearPressed() {
+        flushPendingAutoSaveDraft()
+        activeDraftHistoryId = null
         rawExpression = ""
         lastPreviewText = ""
+        lastPreviewRawResult = ""
         previewColorMode = PREVIEW_NORMAL
         justCommittedResult = false
         isSignatureShown = false
@@ -988,11 +1104,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun onEqualsPressed() {
         if (rawExpression.isEmpty()) return
+        mainHandler.removeCallbacks(autoSaveRunnable)
 
         when (val sig = BrandSignatureHelper.checkOnEquals(rawExpression, isCleanInput = !justCommittedResult)) {
             is BrandSignatureHelper.CheckResult.SignatureMatch -> {
                 isSignatureShown = true
                 lastPreviewText = sig.message
+                lastPreviewRawResult = ""
+                activeDraftHistoryId = null
                 previewColorMode = PREVIEW_SIGNATURE
                 applyPreviewText(sig.message, PREVIEW_SIGNATURE)
                 return
@@ -1009,15 +1128,23 @@ class MainActivity : AppCompatActivity() {
                     decimalPrecision = prefs.decimalPrecision
                 )
                 prefs.lastCalcResult = formattedForPrefs
-                historyRepository.saveCalculation(
-                    expression = rawExpression,
+                val committedExpr = rawExpression
+                historyRepository.finalizeCalculation(
+                    draftId = activeDraftHistoryId,
+                    expression = committedExpr,
                     formattedResult = formattedForPrefs,
                     rawResult = canonical,
                     isSignature = false,
                     isError = false
                 )
+                activeDraftHistoryId = null
+                lastCalculationText = formatLastCalculationDisplay(committedExpr, formattedForPrefs)
+                lastCalculationResultText = formattedForPrefs
+                renderLastCalculationBanner()
+
                 rawExpression = canonical
                 lastPreviewText = ""
+                lastPreviewRawResult = ""
                 previewColorMode = PREVIEW_NORMAL
                 justCommittedResult = true
                 isSignatureShown = false
@@ -1025,6 +1152,7 @@ class MainActivity : AppCompatActivity() {
             }
             is EvalResult.Error -> {
                 lastPreviewText = result.message
+                lastPreviewRawResult = ""
                 previewColorMode = PREVIEW_ERROR
                 isSignatureShown = false
                 applyPreviewText(result.message, PREVIEW_ERROR)
@@ -1040,17 +1168,21 @@ class MainActivity : AppCompatActivity() {
             NumberFormatter.formatExpressionNumbers(rawExpression, prefs.indianGrouping)
         }
         binding.tvExpression.text = displayExpr
+        lastResponsiveMetrics?.let { applyDynamicExpressionTextSize(displayExpr, it) }
         binding.hsvExpression.post {
             binding.hsvExpression.fullScroll(View.FOCUS_RIGHT)
         }
 
         if (!evaluatePreview) {
+            mainHandler.removeCallbacks(autoSaveRunnable)
             applyPreviewText(lastPreviewText, previewColorMode)
             return
         }
 
         if (rawExpression.isEmpty() || !hasOperationOrFunction(rawExpression)) {
+            mainHandler.removeCallbacks(autoSaveRunnable)
             lastPreviewText = ""
+            lastPreviewRawResult = ""
             previewColorMode = PREVIEW_NORMAL
             applyPreviewText("", PREVIEW_NORMAL)
             return
@@ -1064,19 +1196,116 @@ class MainActivity : AppCompatActivity() {
                     decimalPrecision = prefs.decimalPrecision
                 )
                 lastPreviewText = formatted
+                lastPreviewRawResult = toCanonicalResultString(res.value)
                 previewColorMode = PREVIEW_NORMAL
                 applyPreviewText(formatted, PREVIEW_NORMAL)
+                scheduleDebouncedAutoSave()
             }
             is EvalResult.Error -> {
+                mainHandler.removeCallbacks(autoSaveRunnable)
                 lastPreviewText = res.message
+                lastPreviewRawResult = ""
                 previewColorMode = PREVIEW_ERROR
                 applyPreviewText(res.message, PREVIEW_ERROR)
             }
             EvalResult.Empty -> {
+                mainHandler.removeCallbacks(autoSaveRunnable)
                 lastPreviewText = ""
+                lastPreviewRawResult = ""
                 previewColorMode = PREVIEW_NORMAL
                 applyPreviewText("", PREVIEW_NORMAL)
             }
+        }
+    }
+
+    private fun applyDynamicExpressionTextSize(displayExpr: String, metrics: ResponsiveMetrics) {
+        var targetSp = ResponsiveMetricsCalculator.computeSteppedExpressionTextSp(displayExpr.length, metrics)
+        binding.tvExpression.setTextSize(TypedValue.COMPLEX_UNIT_SP, targetSp)
+
+        val containerW = binding.hsvExpression.width
+        val availableW = if (containerW > 0) {
+            (containerW - binding.tvExpression.paddingLeft - binding.tvExpression.paddingRight).toFloat()
+        } else {
+            val outerPadPx = UiUtils.dpToPx(this, metrics.containerPaddingHDp) * 2 +
+                UiUtils.dpToPx(this, metrics.displayMarginHDp) * 2 +
+                UiUtils.dpToPx(this, metrics.displayPadHDp) * 2 +
+                UiUtils.dpToPx(this, 10f)
+            (lastAppliedUsableWidthPx - outerPadPx).coerceAtLeast(1).toFloat()
+        }
+
+        if (availableW > 0f && displayExpr.isNotEmpty()) {
+            val paint = binding.tvExpression.paint
+            while (targetSp > metrics.expressionMinTextSp && paint.measureText(displayExpr) > availableW) {
+                targetSp = (targetSp - 1.5f).coerceAtLeast(metrics.expressionMinTextSp)
+                binding.tvExpression.setTextSize(TypedValue.COMPLEX_UNIT_SP, targetSp)
+            }
+        }
+    }
+
+    private fun shouldAutoSaveHistory(): Boolean {
+        if (rawExpression.isBlank()) return false
+        if (InternalVaultCodec.matchesSignatureTrigger(rawExpression)) return false
+        if (!hasOperationOrFunction(rawExpression)) return false
+        if (isSignatureShown || previewColorMode != PREVIEW_NORMAL) return false
+        if (lastPreviewText.isBlank() || lastPreviewRawResult.isBlank()) return false
+        return historyRepository.isValidForHistory(
+            expression = rawExpression,
+            formattedResult = lastPreviewText,
+            rawResult = lastPreviewRawResult,
+            isSignature = false,
+            isError = false
+        )
+    }
+
+    private fun scheduleDebouncedAutoSave() {
+        mainHandler.removeCallbacks(autoSaveRunnable)
+        if (shouldAutoSaveHistory()) {
+            mainHandler.postDelayed(autoSaveRunnable, AUTO_SAVE_DEBOUNCE_MS)
+        }
+    }
+
+    private fun flushPendingAutoSaveDraft() {
+        mainHandler.removeCallbacks(autoSaveRunnable)
+        if (!shouldAutoSaveHistory()) return
+        val saved = historyRepository.upsertDraft(
+            draftId = activeDraftHistoryId,
+            expression = rawExpression,
+            formattedResult = lastPreviewText,
+            rawResult = lastPreviewRawResult
+        )
+        if (saved != null) {
+            activeDraftHistoryId = saved.id
+        }
+    }
+
+    private fun loadLastCalculationFromHistory() {
+        val latest = historyRepository.getAll().firstOrNull { entry ->
+            historyRepository.isValidForHistory(entry.expression, entry.formattedResult, entry.rawResult)
+        }
+        if (latest != null) {
+            lastCalculationText = formatLastCalculationDisplay(latest.expression, latest.formattedResult)
+            lastCalculationResultText = latest.formattedResult
+        } else {
+            lastCalculationText = ""
+            lastCalculationResultText = ""
+        }
+    }
+
+    private fun formatLastCalculationDisplay(expression: String, formattedResult: String): String {
+        val formattedExpr = NumberFormatter.formatExpressionNumbers(expression, prefs.indianGrouping)
+        return "$formattedExpr = $formattedResult"
+    }
+
+    private fun renderLastCalculationBanner() {
+        if (lastCalculationText.isNotEmpty() &&
+            !InternalVaultCodec.matchesSignatureText(lastCalculationText) &&
+            !lastCalculationText.contains("Error", ignoreCase = true)
+        ) {
+            binding.tvLastCalculation.text = lastCalculationText
+            binding.tvLastCalculation.visibility = View.VISIBLE
+        } else {
+            binding.tvLastCalculation.text = " "
+            binding.tvLastCalculation.visibility = View.INVISIBLE
         }
     }
 
@@ -1187,8 +1416,10 @@ class MainActivity : AppCompatActivity() {
         val inactiveBg = R.drawable.bg_memory_pill
         binding.btnMr.setBackgroundResource(if (hasMemory) activeBg else inactiveBg)
         binding.btnMc.setBackgroundResource(if (hasMemory) activeBg else inactiveBg)
-        binding.btnMr.setTextColor(if (hasMemory) colorAccentEquals else colorTextSecondary)
-        binding.btnMc.setTextColor(if (hasMemory) colorAccentEquals else colorTextSecondary)
+        binding.btnMr.setTextColor(if (hasMemory) colorAccentEquals else colorMemoryInactive)
+        binding.btnMc.setTextColor(if (hasMemory) colorAccentEquals else colorMemoryInactive)
+        binding.btnMPlus.setTextColor(colorMemoryInactive)
+        binding.btnMMinus.setTextColor(colorMemoryInactive)
     }
 
     private fun updateScientificToggleAppearance() {
@@ -1496,6 +1727,7 @@ class MainActivity : AppCompatActivity() {
         private const val RELEASE_ANIM_MS = 90L
         private const val BACKSPACE_INITIAL_DELAY_MS = 360L
         private const val BACKSPACE_REPEAT_MS = 65L
+        private const val AUTO_SAVE_DEBOUNCE_MS = 700L
         private const val SNACKBAR_DURATION_MS = 1600L
 
         private const val PREVIEW_NORMAL = 0
@@ -1504,6 +1736,10 @@ class MainActivity : AppCompatActivity() {
 
         private const val STATE_EXPRESSION = "state_expression"
         private const val STATE_PREVIEW_TEXT = "state_preview_text"
+        private const val STATE_PREVIEW_RAW_RESULT = "state_preview_raw_result"
+        private const val STATE_LAST_CALC_TEXT = "state_last_calc_text"
+        private const val STATE_LAST_CALC_RESULT = "state_last_calc_result"
+        private const val STATE_ACTIVE_DRAFT_ID = "state_active_draft_id"
         private const val STATE_PREVIEW_MODE = "state_preview_mode"
         private const val STATE_SCI_MODE = "state_sci_mode"
         private const val STATE_INV_MODE = "state_inv_mode"

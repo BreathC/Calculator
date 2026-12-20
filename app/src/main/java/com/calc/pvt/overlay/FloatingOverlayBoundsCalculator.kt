@@ -3,7 +3,8 @@ package com.calc.pvt.overlay
 import kotlin.math.roundToInt
 
 /**
- * Computed geometry, typography, and screen-clamped bounds for [FloatingOverlayService].
+ * Computed geometry, typography, proportional icon sizes, and screen-clamped bounds
+ * for [FloatingOverlayService].
  */
 data class OverlayLayoutMetrics(
     val widthPx: Int,
@@ -15,7 +16,8 @@ data class OverlayLayoutMetrics(
     val minHeightPx: Int,
     val maxHeightPx: Int,
     val headerHeightPx: Int,
-    val displayPaddingV: Int,
+    val displayPaddingHPx: Int,
+    val displayPaddingVPx: Int,
     val utilityHeightPx: Int,
     val footerHeightPx: Int,
     val sciRowHeightPx: Int,
@@ -23,17 +25,33 @@ data class OverlayLayoutMetrics(
     val keyCornerRadiusDp: Float,
     val sciCornerRadiusDp: Float,
     val exprTextSp: Float,
+    val exprMinTextSp: Float,
     val previewTextSp: Float,
     val basicTextSp: Float,
     val opTextSp: Float,
     val sciTextSp: Float,
-    val headerIconSizePx: Int
+    val headerIconSizePx: Int,
+    val topBarIconVisualPx: Int,
+    val sciToggleWidthPx: Int,
+    val sciToggleHeightPx: Int,
+    val sciToggleTextSp: Float,
+    val copyIconVisualPx: Int,
+    val copyBtnWidthPx: Int,
+    val copyBtnHeightPx: Int,
+    val backspaceWidthPx: Int,
+    val backspaceHeightPx: Int,
+    val backspacePadHPx: Int,
+    val backspacePadVPx: Int,
+    val resizeIconVisualPx: Int,
+    val resizeBtnWidthPx: Int,
+    val sliderThumbSizePx: Int,
+    val sliderTrackHeightPx: Int
 )
 
 /**
  * Pure-Kotlin anti-squish resize and screen bounds clamping engine for the floating calculator.
- * Guarantees aspect-ratio safety, readable typography with fontScale clamping,
- * and automatic re-clamping across screen rotation.
+ * Guarantees aspect-ratio safety, proportional icon scaling, readable typography with
+ * fontScale clamping, and automatic re-clamping across screen rotation.
  */
 object FloatingOverlayBoundsCalculator {
 
@@ -54,6 +72,17 @@ object FloatingOverlayBoundsCalculator {
         val hDp = if (isScientificMode) DEFAULT_HEIGHT_SCI_DP else DEFAULT_HEIGHT_BASIC_DP
         val h = (hDp * d).roundToInt()
         return w to h
+    }
+
+    fun steppedExpressionTextSp(charCount: Int, metrics: OverlayLayoutMetrics): Float {
+        val factor = when {
+            charCount <= 8 -> 1.0f
+            charCount <= 11 -> 0.86f
+            charCount <= 14 -> 0.74f
+            charCount <= 18 -> 0.65f
+            else -> 0.57f
+        }
+        return (metrics.exprTextSp * factor).coerceIn(metrics.exprMinTextSp, metrics.exprTextSp)
     }
 
     fun calculate(
@@ -98,14 +127,50 @@ object FloatingOverlayBoundsCalculator {
         val clampedX = requestedX.coerceIn(0, (safeScreenW - widthPx).coerceAtLeast(0))
         val clampedY = requestedY.coerceIn(0, (safeScreenH - heightPx).coerceAtLeast(0))
 
-        // Scale inner chrome and row dimensions proportionally from clamped height
         val compactFactor = ((heightDp - 240f) / 220f).coerceIn(0f, 1f)
         val widthFactor = ((widthDp - 248f) / 170f).coerceIn(0f, 1f)
+        val scaleRefDp = minOf(widthDp, heightDp)
 
-        val headerHeightPx = ((30f + 6f * compactFactor) * d).roundToInt()
-        val displayPaddingV = ((4f + 4f * compactFactor) * d).roundToInt()
-        val utilityHeightPx = ((26f + 6f * compactFactor) * d).roundToInt()
-        val footerHeightPx = ((16f + 4f * compactFactor) * d).roundToInt()
+        val topIconVisualDp = (scaleRefDp * 0.080f).coerceIn(15f, 24f)
+        val copyIconVisualDp = (scaleRefDp * 0.078f).coerceIn(15f, 23f)
+        val backspaceIconVisualDp = (scaleRefDp * 0.095f).coerceIn(19f, 29f)
+        val resizeIconVisualDp = (scaleRefDp * 0.068f).coerceIn(13f, 20f)
+
+        val topBarIconVisualPx = (topIconVisualDp * d).roundToInt()
+        val headerIconSizePx = ((topIconVisualDp + 10f).coerceIn(26f, 36f) * d).roundToInt()
+        val headerHeightPx = maxOf(
+            ((30f + 7f * compactFactor) * d).roundToInt(),
+            headerIconSizePx
+        )
+        val sciToggleWidthPx = ((topIconVisualDp * 1.65f).coerceIn(28f, 40f) * d).roundToInt()
+        val sciToggleHeightPx = ((topIconVisualDp + 9f).coerceIn(25f, 33f) * d).roundToInt()
+
+        val displayPaddingHPx = ((8f + 3f * widthFactor) * d).roundToInt()
+        val displayPaddingVPx = ((5f + 4f * compactFactor) * d).roundToInt()
+        val copyIconVisualPx = (copyIconVisualDp * d).roundToInt()
+        val copyBtnWidthPx = ((copyIconVisualDp + 10f).coerceIn(28f, 36f) * d).roundToInt()
+        val copyBtnHeightPx = ((copyIconVisualDp + 9f).coerceIn(26f, 34f) * d).roundToInt()
+
+        val backspacePadHPx = (4f * d).roundToInt()
+        val backspacePadVPx = (3f * d).roundToInt()
+        // BackspaceKeyDrawable renders iconW = min(w * 0.64, h * 0.88), so target bounds match visual width
+        val bsDrawableTargetW = (backspaceIconVisualDp / 0.64f) * d
+        val backspaceWidthPx = (bsDrawableTargetW + backspacePadHPx * 2).roundToInt()
+            .coerceIn((36f * d).roundToInt(), (56f * d).roundToInt())
+        val backspaceHeightPx = ((backspaceIconVisualDp * 0.72f / 0.88f) * d + backspacePadVPx * 2)
+            .roundToInt()
+            .coerceIn((26f * d).roundToInt(), (38f * d).roundToInt())
+
+        val utilityHeightPx = maxOf(
+            ((28f + 7f * compactFactor) * d).roundToInt(),
+            backspaceHeightPx
+        )
+        val resizeIconVisualPx = (resizeIconVisualDp * d).roundToInt()
+        val resizeBtnWidthPx = maxOf(resizeIconVisualPx + (10f * d).roundToInt(), (24f * d).roundToInt())
+        val footerHeightPx = maxOf(
+            ((18f + 4f * compactFactor) * d).roundToInt(),
+            resizeIconVisualPx + (4f * d).roundToInt()
+        )
         val keyGapPx = ((3f + 2f * compactFactor) * d).roundToInt()
 
         val sciRowHeightPx = if (isScientificMode) {
@@ -118,7 +183,6 @@ object FloatingOverlayBoundsCalculator {
         val keyCornerRadiusDp = (8f + 5f * compactFactor).coerceIn(7f, 13f)
         val sciCornerRadiusDp = (6f + 3f * compactFactor).coerceIn(6f, 10f)
 
-        // Clamp fontScale so large accessibility text sizes don't clip inside bounded keys
         val effectiveFontScale = fontScale.coerceAtLeast(0.85f)
         val keyScaleDivisor = if (effectiveFontScale > FONT_SCALE_CAP) {
             FONT_SCALE_CAP / effectiveFontScale
@@ -126,17 +190,21 @@ object FloatingOverlayBoundsCalculator {
             1f
         }
 
-        val exprTextSp = ((18f + 7f * compactFactor + 2f * widthFactor) * keyScaleDivisor)
-            .coerceIn(13f, 27f)
+        val exprTextSp = ((20f + 7f * compactFactor + 2f * widthFactor) * keyScaleDivisor)
+            .coerceIn(15f, 29f)
+        val exprMinTextSp = ((13f + 2.5f * compactFactor) * keyScaleDivisor)
+            .coerceIn(11f, 16f)
         val previewTextSp = ((11f + 3f * compactFactor) * keyScaleDivisor)
-            .coerceIn(9.5f, 14f)
+            .coerceIn(9.5f, 14.5f)
         val basicTextSp = ((14f + 4f * compactFactor + 1.5f * widthFactor) * keyScaleDivisor)
             .coerceIn(12f, 21f)
         val opTextSp = (basicTextSp + 1.5f).coerceIn(13f, 23f)
         val sciTextSp = ((9.5f + 2.5f * compactFactor + 1f * widthFactor) * keyScaleDivisor)
             .coerceIn(8.5f, 13f)
+        val sciToggleTextSp = ((topIconVisualDp * 0.62f) * keyScaleDivisor).coerceIn(10f, 15f)
 
-        val headerIconSizePx = ((28f + 4f * compactFactor) * d).roundToInt()
+        val sliderThumbSizePx = ((scaleRefDp * 0.048f).coerceIn(11f, 16f) * d).roundToInt()
+        val sliderTrackHeightPx = ((scaleRefDp * 0.012f).coerceIn(2.5f, 4f) * d).roundToInt()
 
         return OverlayLayoutMetrics(
             widthPx = widthPx,
@@ -148,7 +216,8 @@ object FloatingOverlayBoundsCalculator {
             minHeightPx = minHeightPx,
             maxHeightPx = maxHeightPx,
             headerHeightPx = headerHeightPx,
-            displayPaddingV = displayPaddingV,
+            displayPaddingHPx = displayPaddingHPx,
+            displayPaddingVPx = displayPaddingVPx,
             utilityHeightPx = utilityHeightPx,
             footerHeightPx = footerHeightPx,
             sciRowHeightPx = sciRowHeightPx,
@@ -156,11 +225,27 @@ object FloatingOverlayBoundsCalculator {
             keyCornerRadiusDp = keyCornerRadiusDp,
             sciCornerRadiusDp = sciCornerRadiusDp,
             exprTextSp = exprTextSp,
+            exprMinTextSp = exprMinTextSp,
             previewTextSp = previewTextSp,
             basicTextSp = basicTextSp,
             opTextSp = opTextSp,
             sciTextSp = sciTextSp,
-            headerIconSizePx = headerIconSizePx
+            headerIconSizePx = headerIconSizePx,
+            topBarIconVisualPx = topBarIconVisualPx,
+            sciToggleWidthPx = sciToggleWidthPx,
+            sciToggleHeightPx = sciToggleHeightPx,
+            sciToggleTextSp = sciToggleTextSp,
+            copyIconVisualPx = copyIconVisualPx,
+            copyBtnWidthPx = copyBtnWidthPx,
+            copyBtnHeightPx = copyBtnHeightPx,
+            backspaceWidthPx = backspaceWidthPx,
+            backspaceHeightPx = backspaceHeightPx,
+            backspacePadHPx = backspacePadHPx,
+            backspacePadVPx = backspacePadVPx,
+            resizeIconVisualPx = resizeIconVisualPx,
+            resizeBtnWidthPx = resizeBtnWidthPx,
+            sliderThumbSizePx = sliderThumbSizePx,
+            sliderTrackHeightPx = sliderTrackHeightPx
         )
     }
 }

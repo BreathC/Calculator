@@ -69,4 +69,38 @@ class FloatingOverlayBoundsCalculatorTest {
         // Font scale capped so keys stay readable & unclipped
         assertTrue(rotated.basicTextSp <= 21f)
     }
+
+    @Test
+    fun proportionalIconsAndSliderScaleBetweenMinAndLargeOverlay() {
+        val density = 3.0f
+        val small = FloatingOverlayBoundsCalculator.calculate(
+            screenWidthPx = 1440,
+            screenHeightPx = 3000,
+            density = density,
+            fontScale = 1.0f,
+            requestedWidthPx = (248f * density).toInt(),
+            requestedHeightPx = (316f * density).toInt(),
+            requestedX = 0,
+            requestedY = 0,
+            isScientificMode = false
+        )
+        val large = FloatingOverlayBoundsCalculator.calculate(
+            screenWidthPx = 1440,
+            screenHeightPx = 3000,
+            density = density,
+            fontScale = 1.0f,
+            requestedWidthPx = (420f * density).toInt(),
+            requestedHeightPx = (560f * density).toInt(),
+            requestedX = 0,
+            requestedY = 0,
+            isScientificMode = false
+        )
+
+        assertTrue(large.topBarIconVisualPx > small.topBarIconVisualPx)
+        assertTrue(large.copyIconVisualPx > small.copyIconVisualPx)
+        assertTrue(large.backspaceWidthPx > small.backspaceWidthPx)
+        assertTrue(large.resizeIconVisualPx > small.resizeIconVisualPx)
+        assertTrue(large.sliderThumbSizePx >= small.sliderThumbSizePx)
+        assertTrue(large.backspaceWidthPx > large.copyBtnWidthPx)
+    }
 }

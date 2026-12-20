@@ -3,7 +3,6 @@ package com.calc.pvt.history
 import android.content.Context
 import android.content.SharedPreferences
 import com.calc.pvt.core.AppExecutors
-import com.calc.pvt.engine.BrandSignatureHelper
 import com.calc.pvt.security.InternalVaultCodec
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,6 +11,7 @@ import java.util.UUID
 /**
  * Thread-safe calculation history repository backed by [SharedPreferences] JSON storage
  * using non-blocking [SharedPreferences.Editor.apply] only.
+ * Supports both committed `=` entries and session-scoped debounced draft upserts.
  */
 class HistoryRepository internal constructor(
     private val prefs: SharedPreferences,
@@ -44,6 +44,29 @@ class HistoryRepository internal constructor(
         entries.size
     }
 
+    fun isValidForHistory(
+        expression: String,
+        formattedResult: String,
+        rawResult: String,
+        isSignature: Boolean = false,
+        isError: Boolean = false
+    ): Boolean {
+        if (expression.isBlank() || formattedResult.isBlank() || rawResult.isBlank()) return false
+        if (isError || isSignature) return false
+        if (InternalVaultCodec.matchesSignatureTrigger(expression)) return false
+        if (InternalVaultCodec.matchesSignatureText(formattedResult)) return false
+        if (formattedResult.equals("Error", ignoreCase = true) ||
+            rawResult.equals("Error", ignoreCase = true) ||
+            formattedResult.equals("NaN", ignoreCase = true) ||
+            rawResult.equals("NaN", ignoreCase = true) ||
+            formattedResult.contains("Infinity", ignoreCase = true) ||
+            rawResult.contains("Infinity", ignoreCase = true)
+        ) {
+            return false
+        }
+        return true
+    }
+
     fun saveCalculation(
         expression: String,
         formattedResult: String,
@@ -52,13 +75,7 @@ class HistoryRepository internal constructor(
         isError: Boolean = false,
         timestamp: Long = System.currentTimeMillis()
     ): HistoryEntry? {
-        if (expression.isBlank() || formattedResult.isBlank() || rawResult.isBlank()) return null
-        if (isError || isSignature) return null
-        if (InternalVaultCodec.matchesSignatureTrigger(expression)) return null
-        if (InternalVaultCodec.matchesSignatureText(formattedResult)) return null
-        if (formattedResult.equals("Error", ignoreCase = true) ||
-            rawResult.equals("Error", ignoreCase = true)
-        ) {
+        if (!isValidForHistory(expression, formattedResult, rawResult, isSignature, isError)) {
             return null
         }
 
@@ -79,6 +96,97 @@ class HistoryRepository internal constructor(
             persistLocked()
         }
         return entry
+    }
+
+    /**
+     * Upserts a real-time calculation draft in place so typing `120+5`, `120+50`, `120+500`
+     * updates one single draft row instead of spamming duplicate rows.
+     */
+    fun upsertDraft(
+        draftId: String?,
+        expression: String,
+        formattedResult: String,
+        rawResult: String,
+        timestamp: Long = System.currentTimeMillis()
+    ): HistoryEntry? {
+        if (!isValidForHistory(expression, formattedResult, rawResult, isSignature = false, isError = false)) {
+            return null
+        }
+
+        synchronized(lock) {
+            ensureLoadedLocked()
+            if (draftId != null) {
+                val existingIdx = entries.indexOfFirst { it.id == draftId }
+                if (existingIdx >= 0) {
+                    val existing = entries[existingIdx]
+                    if (existing.expression == expression &&
+                        existing.formattedResult == formattedResult &&
+                        existing.rawResult == rawResult &&
+                        existingIdx == 0
+                    ) {
+                        return existing
+                    }
+                    val updated = existing.copy(
+                        expression = expression,
+                        formattedResult = formattedResult,
+                        rawResult = rawResult,
+                        timestamp = timestamp
+                    )
+                    entries.removeAt(existingIdx)
+                    entries.add(0, updated)
+                    persistLocked()
+                    return updated
+                }
+            }
+
+            // Deduplication guard against identical back-to-back top entry
+            val top = entries.firstOrNull()
+            if (top != null && top.expression == expression && top.rawResult == rawResult) {
+                val updatedTop = top.copy(formattedResult = formattedResult, timestamp = timestamp)
+                entries[0] = updatedTop
+                persistLocked()
+                return updatedTop
+            }
+
+            val newId = draftId ?: UUID.randomUUID().toString()
+            val entry = HistoryEntry(
+                id = newId,
+                expression = expression,
+                formattedResult = formattedResult,
+                rawResult = rawResult,
+                timestamp = timestamp
+            )
+            entries.add(0, entry)
+            while (entries.size > MAX_ENTRIES) {
+                entries.removeAt(entries.lastIndex)
+            }
+            persistLocked()
+            return entry
+        }
+    }
+
+    /**
+     * Finalizes the current draft (if any) or deduplicates against index 0 when `=` is pressed.
+     */
+    fun finalizeCalculation(
+        draftId: String?,
+        expression: String,
+        formattedResult: String,
+        rawResult: String,
+        isSignature: Boolean = false,
+        isError: Boolean = false,
+        timestamp: Long = System.currentTimeMillis()
+    ): HistoryEntry? {
+        if (!isValidForHistory(expression, formattedResult, rawResult, isSignature, isError)) {
+            return null
+        }
+        return upsertDraft(
+            draftId = draftId,
+            expression = expression,
+            formattedResult = formattedResult,
+            rawResult = rawResult,
+            timestamp = timestamp
+        )
     }
 
     fun search(query: String): List<HistoryEntry> {

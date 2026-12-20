@@ -122,6 +122,48 @@ class HistoryRepositoryTest {
         assertEquals(1, repo.size())
     }
 
+    @Test
+    fun realtimeDraftUpsert_updatesSingleRowWithoutSpammingAndFinalizesCleanly() {
+        val prefs = FakeSharedPreferences()
+        val repo = HistoryRepository(prefs, TestHistoryCodec)
+
+        // Simulate typing 120+5 -> 120+50 -> 120+500 in one live draft session
+        val d1 = repo.upsertDraft(null, "120+5", "125", "125", timestamp = 100L)
+        assertNotNull(d1)
+        assertEquals(1, repo.size())
+
+        val d2 = repo.upsertDraft(d1!!.id, "120+50", "170", "170", timestamp = 200L)
+        assertEquals(d1.id, d2!!.id)
+        assertEquals(1, repo.size())
+        assertEquals("170", repo.getAll()[0].formattedResult)
+
+        val d3 = repo.upsertDraft(d1.id, "120+500", "620", "620", timestamp = 300L)
+        assertEquals(d1.id, d3!!.id)
+        assertEquals(1, repo.size())
+
+        // Finalize on '=' updates the same row (does not duplicate)
+        val finalized = repo.finalizeCalculation(d1.id, "120+500", "620", "620", timestamp = 400L)
+        assertEquals(d1.id, finalized!!.id)
+        assertEquals(1, repo.size())
+
+        // Identical back-to-back finalization without draftId deduplicates against index 0
+        val deduped = repo.finalizeCalculation(null, "120+500", "620", "620", timestamp = 500L)
+        assertEquals(1, repo.size())
+        assertEquals(500L, deduped!!.timestamp)
+
+        // Next distinct calculation (draftId = null) creates a new row at index 0
+        val next = repo.upsertDraft(null, "10×10", "100", "100", timestamp = 600L)
+        assertNotNull(next)
+        assertEquals(2, repo.size())
+        assertEquals("10×10", repo.getAll()[0].expression)
+
+        // Draft upsert also ignores Errors, NaN, Infinity, and BreathC trigger
+        assertNull(repo.upsertDraft(null, "10÷0", "Error", "Error"))
+        assertNull(repo.upsertDraft(null, "10÷0", "Infinity", "Infinity"))
+        assertNull(repo.upsertDraft(null, "2732842", "Powered by BreathC", "2732842"))
+        assertEquals(2, repo.size())
+    }
+
     private object TestHistoryCodec : HistoryRepository.HistoryJsonCodec {
         override fun encode(entries: List<HistoryEntry>): String {
             return entries.joinToString("\n") {

@@ -100,6 +100,8 @@
             android:id="@+id/hsvOverlayExpr"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:fillViewport="true"
             android:overScrollMode="never"
             android:scrollbars="none">
@@ -112,6 +114,8 @@
                 android:gravity="end|center_vertical"
                 android:hint="0"
                 android:includeFontPadding="false"
+                android:paddingStart="4dp"
+                android:paddingEnd="2dp"
                 android:singleLine="true"
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_secondary"
@@ -124,9 +128,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:ellipsize="start"
+            android:ellipsize="end"
             android:gravity="end|center_vertical"
             android:includeFontPadding="false"
+            android:maxLines="1"
             android:singleLine="true"
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
@@ -703,7 +708,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Row 5: 00, 0, ., = -->
+        <!-- Row 5: Wide 0, ., = -->
         <LinearLayout
             android:id="@+id/ovRow5"
             android:layout_width="match_parent"
@@ -713,24 +718,10 @@
             android:orientation="horizontal">
 
             <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv00"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_00"
-                android:textColor="@color/text_primary"
-                android:textSize="17sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
                 android:id="@+id/btnOv0"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
+                android:layout_weight="2"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
