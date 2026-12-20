@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -57,6 +56,10 @@ class HistoryActivity : AppCompatActivity() {
     private val hideUndoRunnable = Runnable {
         pendingUndoRecord = null
         binding.undoBanner.visibility = View.GONE
+    }
+
+    private val hideStatusToastRunnable = Runnable {
+        binding.tvHistoryStatusToast.visibility = View.GONE
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -185,7 +188,7 @@ class HistoryActivity : AppCompatActivity() {
             setHasFixedSize(true)
         }
 
-        val swipeCallback = SwipeToDeleteCallback()
+        val swipeCallback = SwipeActionCallback()
         ItemTouchHelper(swipeCallback).attachToRecyclerView(binding.rvHistory)
     }
 
@@ -245,9 +248,16 @@ class HistoryActivity : AppCompatActivity() {
         button.background = if (active) dockActiveDrawable else dockInactiveDrawable
     }
 
-    private fun refreshHistoryList() {
+    private fun refreshHistoryList(scrollToTopOnCommit: Boolean = false) {
         val filtered = repository.search(currentQuery)
-        historyAdapter.submitList(filtered)
+        historyAdapter.submitList(filtered) {
+            if (scrollToTopOnCommit && currentQuery.isBlank() && !isDestroyed && !isFinishing) {
+                val lm = binding.rvHistory.layoutManager as? LinearLayoutManager
+                if (lm != null && lm.findFirstVisibleItemPosition() > 1) {
+                    binding.rvHistory.smoothScrollToPosition(0)
+                }
+            }
+        }
 
         val isEmpty = filtered.isEmpty()
         binding.emptyStateLayout.visibility = if (isEmpty) View.VISIBLE else View.GONE
@@ -270,9 +280,23 @@ class HistoryActivity : AppCompatActivity() {
 
     private fun showUndoBanner(deleted: HistoryRepository.DeletedRecord) {
         pendingUndoRecord = deleted
+        mainHandler.removeCallbacks(hideStatusToastRunnable)
+        binding.tvHistoryStatusToast.visibility = View.GONE
         mainHandler.removeCallbacks(hideUndoRunnable)
         binding.undoBanner.visibility = View.VISIBLE
         mainHandler.postDelayed(hideUndoRunnable, UNDO_TIMEOUT_MS)
+    }
+
+    private fun showStatusToast(message: String) {
+        if (pendingUndoRecord != null) {
+            pendingUndoRecord = null
+            mainHandler.removeCallbacks(hideUndoRunnable)
+            binding.undoBanner.visibility = View.GONE
+        }
+        mainHandler.removeCallbacks(hideStatusToastRunnable)
+        binding.tvHistoryStatusToast.text = message
+        binding.tvHistoryStatusToast.visibility = View.VISIBLE
+        mainHandler.postDelayed(hideStatusToastRunnable, STATUS_TOAST_MS)
     }
 
     private fun showClearConfirmationDialog() {
@@ -280,7 +304,6 @@ class HistoryActivity : AppCompatActivity() {
         confirmDialog?.dismiss()
         val dialog = Dialog(this, R.style.Theme_Calculator_ObsidianDialog)
         val dialogBinding = DialogObsidianConfirmBinding.inflate(layoutInflater)
-        dialogBinding.root.setBackgroundResource(R.drawable.bg_dialog_obsidian)
         dialog.setContentView(dialogBinding.root)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -289,6 +312,25 @@ class HistoryActivity : AppCompatActivity() {
             val widthPx = (baseW * 0.90f).toInt()
                 .coerceAtMost(UiUtils.dpToPx(this@HistoryActivity, 400f))
             setLayout(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        val hasPinned = repository.hasPinnedEntries()
+        if (hasPinned) {
+            dialogBinding.tvDialogMessage.setText(R.string.history_clear_pinned_dialog_msg)
+            dialogBinding.btnDialogKeepPinned.visibility = View.VISIBLE
+            dialogBinding.btnDialogKeepPinned.setOnClickListener {
+                UiUtils.performConfirmHaptic(it)
+                dialog.dismiss()
+                pendingUndoRecord = null
+                mainHandler.removeCallbacks(hideUndoRunnable)
+                binding.undoBanner.visibility = View.GONE
+                repository.clearUnpinned()
+                refreshHistoryList()
+                showStatusToast(getString(R.string.history_unpinned_cleared))
+            }
+        } else {
+            dialogBinding.tvDialogMessage.setText(R.string.history_clear_dialog_msg)
+            dialogBinding.btnDialogKeepPinned.visibility = View.GONE
         }
 
         dialogBinding.btnDialogCancel.setOnClickListener {
@@ -325,24 +367,42 @@ class HistoryActivity : AppCompatActivity() {
     }
 
     /**
-     * Swipe-to-delete callback with pre-allocated Paint, RectF, Path, and Drawable
-     * so ZERO objects are allocated during [onChildDraw].
+     * Dual-direction swipe callback with seamless rounded full-slot backdrop reveal
+     * and ZERO object allocations during [onChildDraw].
+     * - Right-to-Left (LEFT): Delete (#DC4A4F + Trash icon) with 4s Undo banner
+     * - Left-to-Right (RIGHT): Pin (#636CCF + Pin icon) / Unpin (#4A5568 + Pin-Off icon)
      */
-    private inner class SwipeToDeleteCallback : ItemTouchHelper.SimpleCallback(
+    private inner class SwipeActionCallback : ItemTouchHelper.SimpleCallback(
         0,
         ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
     ) {
-        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ContextCompat.getColor(this@HistoryActivity, R.color.danger_crimson)
-        }
-        private val bgRect = RectF()
-        private val clipPath = Path()
+        private val deleteBgColor = ContextCompat.getColor(this@HistoryActivity, R.color.swipe_delete_crimson)
+        private val pinBgColor = ContextCompat.getColor(this@HistoryActivity, R.color.accent_operator)
+        private val unpinBgColor = ContextCompat.getColor(this@HistoryActivity, R.color.swipe_unpin_slate)
+
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val revealRectF = RectF()
         private val cornerRadiusPx = UiUtils.dpToPxF(this@HistoryActivity, 16f)
         private val iconMarginPx = UiUtils.dpToPx(this@HistoryActivity, 20f)
         private val iconSizePx = UiUtils.dpToPx(this@HistoryActivity, 24f)
+
         private val trashDrawable = ContextCompat.getDrawable(
             this@HistoryActivity,
             R.drawable.ic_delete_sweep
+        )?.mutate()?.apply {
+            setTint(ContextCompat.getColor(this@HistoryActivity, R.color.text_primary))
+        }
+
+        private val pinDrawable = ContextCompat.getDrawable(
+            this@HistoryActivity,
+            R.drawable.ic_pin
+        )?.mutate()?.apply {
+            setTint(ContextCompat.getColor(this@HistoryActivity, R.color.text_primary))
+        }
+
+        private val unpinDrawable = ContextCompat.getDrawable(
+            this@HistoryActivity,
+            R.drawable.ic_pin_off
         )?.mutate()?.apply {
             setTint(ContextCompat.getColor(this@HistoryActivity, R.color.text_primary))
         }
@@ -353,14 +413,34 @@ class HistoryActivity : AppCompatActivity() {
             target: RecyclerView.ViewHolder
         ): Boolean = false
 
+        override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+            super.clearView(recyclerView, viewHolder)
+            viewHolder.itemView.translationX = 0f
+        }
+
         override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
             val pos = viewHolder.bindingAdapterPosition
             if (pos == RecyclerView.NO_POSITION) return
             val entry = historyAdapter.currentList.getOrNull(pos) ?: return
-            UiUtils.performHaptic(binding.rvHistory)
-            val deleted = repository.deleteById(entry.id) ?: return
-            refreshHistoryList()
-            showUndoBanner(deleted)
+
+            if (direction == ItemTouchHelper.LEFT) {
+                UiUtils.performHaptic(binding.rvHistory)
+                val deleted = repository.deleteById(entry.id) ?: return
+                refreshHistoryList()
+                showUndoBanner(deleted)
+            } else if (direction == ItemTouchHelper.RIGHT) {
+                UiUtils.performConfirmHaptic(binding.rvHistory)
+                viewHolder.itemView.translationX = 0f
+                val updated = repository.togglePin(entry.id)
+                refreshHistoryList(scrollToTopOnCommit = updated?.isPinned == true)
+                if (updated != null) {
+                    showStatusToast(
+                        getString(
+                            if (updated.isPinned) R.string.history_pinned_to_top else R.string.history_unpinned
+                        )
+                    )
+                }
+            }
         }
 
         override fun onChildDraw(
@@ -373,58 +453,62 @@ class HistoryActivity : AppCompatActivity() {
             isCurrentlyActive: Boolean
         ) {
             val itemView = viewHolder.itemView
-            if (abs(dX) > 1f) {
-                if (dX > 0f) {
-                    bgRect.set(
-                        itemView.left.toFloat(),
-                        itemView.top.toFloat(),
-                        itemView.left + dX,
-                        itemView.bottom.toFloat()
-                    )
-                } else {
-                    bgRect.set(
-                        itemView.right + dX,
-                        itemView.top.toFloat(),
-                        itemView.right.toFloat(),
-                        itemView.bottom.toFloat()
-                    )
-                }
+            if (abs(dX) < 1f) {
+                super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+                return
+            }
 
-                clipPath.reset()
-                clipPath.addRoundRect(
-                    itemView.left.toFloat(),
-                    itemView.top.toFloat(),
-                    itemView.right.toFloat(),
-                    itemView.bottom.toFloat(),
-                    cornerRadiusPx,
-                    cornerRadiusPx,
-                    Path.Direction.CW
-                )
+            val pos = viewHolder.bindingAdapterPosition
+            val entry = if (pos != RecyclerView.NO_POSITION) historyAdapter.currentList.getOrNull(pos) else null
+            val isDelete = dX < 0f
+            val isAlreadyPinned = entry?.isPinned == true
 
-                val saveCount = c.save()
-                c.clipPath(clipPath)
-                c.drawRect(bgRect, bgPaint)
+            bgPaint.color = when {
+                isDelete -> deleteBgColor
+                isAlreadyPinned -> unpinBgColor
+                else -> pinBgColor
+            }
 
-                trashDrawable?.let { icon ->
-                    val iconTop = itemView.top + (itemView.height - iconSizePx) / 2
+            // Full-slot rounded backdrop behind the opaque sliding card keeps both outer & inner seams curved
+            val cardLeft = itemView.left.toFloat() + 0.5f
+            val cardTop = itemView.top.toFloat() + itemView.translationY + 0.5f
+            val cardRight = itemView.right.toFloat() - 0.5f
+            val cardBottom = itemView.bottom.toFloat() + itemView.translationY - 0.5f
+            revealRectF.set(cardLeft, cardTop, cardRight, cardBottom)
+            c.drawRoundRect(revealRectF, cornerRadiusPx, cornerRadiusPx, bgPaint)
+
+            val activeIcon = when {
+                isDelete -> trashDrawable
+                isAlreadyPinned -> unpinDrawable
+                else -> pinDrawable
+            }
+
+            activeIcon?.let { icon ->
+                val absDx = abs(dX)
+                if (absDx > iconSizePx) {
+                    val fadeSpan = (iconMarginPx + iconSizePx * 0.5f).coerceAtLeast(1f)
+                    val progress = ((absDx - iconSizePx) / fadeSpan).coerceIn(0f, 1f)
+                    val iconTop = (cardTop + (cardBottom - cardTop - iconSizePx) * 0.5f).toInt()
                     val iconBottom = iconTop + iconSizePx
-                    if (dX > 0f) {
-                        val iconLeft = itemView.left + iconMarginPx
-                        val iconRight = iconLeft + iconSizePx
-                        if (dX > iconMarginPx) {
-                            icon.setBounds(iconLeft, iconTop, iconRight, iconBottom)
-                            icon.draw(c)
-                        }
+                    val iconLeft: Int
+                    val iconRight: Int
+                    if (isDelete) {
+                        iconRight = itemView.right - iconMarginPx
+                        iconLeft = iconRight - iconSizePx
                     } else {
-                        val iconRight = itemView.right - iconMarginPx
-                        val iconLeft = iconRight - iconSizePx
-                        if (-dX > iconMarginPx) {
-                            icon.setBounds(iconLeft, iconTop, iconRight, iconBottom)
-                            icon.draw(c)
-                        }
+                        iconLeft = itemView.left + iconMarginPx
+                        iconRight = iconLeft + iconSizePx
                     }
+                    icon.alpha = (progress * 255f).toInt().coerceIn(0, 255)
+                    val scale = 0.85f + 0.15f * progress
+                    val pivotX = (iconLeft + iconRight) * 0.5f
+                    val pivotY = (iconTop + iconBottom) * 0.5f
+                    val saveCount = c.save()
+                    c.scale(scale, scale, pivotX, pivotY)
+                    icon.setBounds(iconLeft, iconTop, iconRight, iconBottom)
+                    icon.draw(c)
+                    c.restoreToCount(saveCount)
                 }
-                c.restoreToCount(saveCount)
             }
 
             super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
@@ -436,6 +520,7 @@ class HistoryActivity : AppCompatActivity() {
         const val EXTRA_SELECTED_OPERATOR = "extra_selected_operator"
 
         private const val UNDO_TIMEOUT_MS = 4000L
+        private const val STATUS_TOAST_MS = 1800L
         private const val STATE_QUERY = "state_history_query"
         private const val STATE_SELECTED_OP = "state_selected_op"
     }

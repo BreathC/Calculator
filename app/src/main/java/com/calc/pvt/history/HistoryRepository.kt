@@ -89,10 +89,9 @@ class HistoryRepository internal constructor(
 
         synchronized(lock) {
             ensureLoadedLocked()
-            entries.add(0, entry)
-            while (entries.size > MAX_ENTRIES) {
-                entries.removeAt(entries.lastIndex)
-            }
+            entries.add(entry)
+            sortLocked()
+            pruneToCapLocked()
             persistLocked()
         }
         return entry
@@ -121,8 +120,7 @@ class HistoryRepository internal constructor(
                     val existing = entries[existingIdx]
                     if (existing.expression == expression &&
                         existing.formattedResult == formattedResult &&
-                        existing.rawResult == rawResult &&
-                        existingIdx == 0
+                        existing.rawResult == rawResult
                     ) {
                         return existing
                     }
@@ -132,20 +130,27 @@ class HistoryRepository internal constructor(
                         rawResult = rawResult,
                         timestamp = timestamp
                     )
-                    entries.removeAt(existingIdx)
-                    entries.add(0, updated)
+                    entries[existingIdx] = updated
+                    sortLocked()
                     persistLocked()
                     return updated
                 }
             }
 
-            // Deduplication guard against identical back-to-back top entry
-            val top = entries.firstOrNull()
-            if (top != null && top.expression == expression && top.rawResult == rawResult) {
-                val updatedTop = top.copy(formattedResult = formattedResult, timestamp = timestamp)
-                entries[0] = updatedTop
-                persistLocked()
-                return updatedTop
+            // Deduplication guard against identical back-to-back latest unpinned entry
+            val latestUnpinnedIdx = entries.indexOfFirst { !it.isPinned }
+            if (latestUnpinnedIdx >= 0) {
+                val latestUnpinned = entries[latestUnpinnedIdx]
+                if (latestUnpinned.expression == expression && latestUnpinned.rawResult == rawResult) {
+                    val updatedTop = latestUnpinned.copy(
+                        formattedResult = formattedResult,
+                        timestamp = timestamp
+                    )
+                    entries[latestUnpinnedIdx] = updatedTop
+                    sortLocked()
+                    persistLocked()
+                    return updatedTop
+                }
             }
 
             val newId = draftId ?: UUID.randomUUID().toString()
@@ -156,10 +161,9 @@ class HistoryRepository internal constructor(
                 rawResult = rawResult,
                 timestamp = timestamp
             )
-            entries.add(0, entry)
-            while (entries.size > MAX_ENTRIES) {
-                entries.removeAt(entries.lastIndex)
-            }
+            entries.add(entry)
+            sortLocked()
+            pruneToCapLocked()
             persistLocked()
             return entry
         }
@@ -216,15 +220,46 @@ class HistoryRepository internal constructor(
         }
     }
 
+    fun togglePin(id: String, pinTimeMillis: Long = System.currentTimeMillis()): HistoryEntry? {
+        return synchronized(lock) {
+            ensureLoadedLocked()
+            val idx = entries.indexOfFirst { it.id == id }
+            if (idx < 0) return@synchronized null
+            val existing = entries[idx]
+            val newPinned = !existing.isPinned
+            val updated = existing.copy(
+                isPinned = newPinned,
+                pinnedAt = if (newPinned) pinTimeMillis else 0L
+            )
+            entries[idx] = updated
+            sortLocked()
+            persistLocked()
+            updated
+        }
+    }
+
+    fun hasPinnedEntries(): Boolean = synchronized(lock) {
+        ensureLoadedLocked()
+        entries.any { it.isPinned }
+    }
+
+    fun clearUnpinned() {
+        synchronized(lock) {
+            ensureLoadedLocked()
+            if (entries.none { !it.isPinned }) return
+            entries.removeAll { !it.isPinned }
+            persistLocked()
+        }
+    }
+
     fun restore(entry: HistoryEntry, originalIndex: Int) {
         synchronized(lock) {
             ensureLoadedLocked()
             if (entries.any { it.id == entry.id }) return
             val safeIndex = originalIndex.coerceIn(0, entries.size)
             entries.add(safeIndex, entry)
-            while (entries.size > MAX_ENTRIES) {
-                entries.removeAt(entries.lastIndex)
-            }
+            sortLocked()
+            pruneToCapLocked()
             persistLocked()
         }
     }
@@ -238,16 +273,32 @@ class HistoryRepository internal constructor(
         }
     }
 
+    private fun sortLocked() {
+        if (entries.size > 1) {
+            entries.sortWith(ENTRY_COMPARATOR)
+        }
+    }
+
+    private fun pruneToCapLocked() {
+        while (entries.size > MAX_ENTRIES) {
+            val oldestUnpinnedIdx = entries.indexOfLast { !it.isPinned }
+            if (oldestUnpinnedIdx >= 0) {
+                entries.removeAt(oldestUnpinnedIdx)
+            } else {
+                break
+            }
+        }
+    }
+
     private fun ensureLoadedLocked() {
         if (loadedFromStorage) return
         loadedFromStorage = true
         val json = prefs.getString(KEY_HISTORY_JSON, null) ?: return
         val decoded = codec.decode(json)
         entries.clear()
-        val limit = minOf(decoded.size, MAX_ENTRIES)
-        for (i in 0 until limit) {
-            entries.add(decoded[i])
-        }
+        entries.addAll(decoded)
+        sortLocked()
+        pruneToCapLocked()
     }
 
     private fun persistLocked() {
@@ -270,6 +321,8 @@ class HistoryRepository internal constructor(
                     put("formattedResult", item.formattedResult)
                     put("rawResult", item.rawResult)
                     put("timestamp", item.timestamp)
+                    put("isPinned", item.isPinned)
+                    put("pinnedAt", item.pinnedAt)
                 }
                 array.put(obj)
             }
@@ -287,8 +340,10 @@ class HistoryRepository internal constructor(
                     val formatted = obj.optString("formattedResult", "")
                     val rawRes = obj.optString("rawResult", "")
                     val ts = obj.optLong("timestamp", 0L)
+                    val isPinned = obj.optBoolean("isPinned", false)
+                    val pinnedAt = if (isPinned) obj.optLong("pinnedAt", 0L) else 0L
                     if (id.isNotEmpty() && expr.isNotEmpty() && formatted.isNotEmpty() && rawRes.isNotEmpty()) {
-                        list.add(HistoryEntry(id, expr, formatted, rawRes, ts))
+                        list.add(HistoryEntry(id, expr, formatted, rawRes, ts, isPinned, pinnedAt))
                     }
                 }
                 list
@@ -302,6 +357,17 @@ class HistoryRepository internal constructor(
         private const val PREFS_NAME = "calculator_history_prefs"
         private const val KEY_HISTORY_JSON = "history_entries_json"
         const val MAX_ENTRIES = 200
+
+        private val ENTRY_COMPARATOR = Comparator<HistoryEntry> { a, b ->
+            if (a.isPinned != b.isPinned) {
+                if (a.isPinned) -1 else 1
+            } else if (a.isPinned) {
+                val pinCmp = b.pinnedAt.compareTo(a.pinnedAt)
+                if (pinCmp != 0) pinCmp else b.timestamp.compareTo(a.timestamp)
+            } else {
+                b.timestamp.compareTo(a.timestamp)
+            }
+        }
 
         @Volatile
         private var instance: HistoryRepository? = null

@@ -96,10 +96,16 @@
     <string name="history_no_matches">No matching calculations</string>
     <string name="history_clear_dialog_title">Clear all history?</string>
     <string name="history_clear_dialog_msg">This will permanently remove all saved calculations.</string>
+    <string name="history_clear_pinned_dialog_msg">Pinned calculations can be kept safely while clearing the rest.</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_keep_pinned">Keep Pinned</string>
     <string name="action_clear_all">Clear All</string>
     <string name="action_undo">UNDO</string>
+    <string name="cd_pinned_entry">Pinned</string>
     <string name="history_deleted_entry">Calculation deleted</string>
+    <string name="history_pinned_to_top">Pinned to top</string>
+    <string name="history_unpinned">Unpinned</string>
+    <string name="history_unpinned_cleared">Cleared unpinned history</string>
     <string name="history_dock_hint">Tap a result to insert</string>
     <string name="history_dock_hint_op">Tap a result to insert with %1$s</string>
 

@@ -1290,10 +1290,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadLastCalculationFromHistory() {
-        val latest = historyRepository.getAll().firstOrNull { entry ->
-            entry.id != activeDraftHistoryId &&
-                historyRepository.isValidForHistory(entry.expression, entry.formattedResult, entry.rawResult)
-        }
+        val latest = historyRepository.getAll()
+            .filter { entry ->
+                entry.id != activeDraftHistoryId &&
+                    historyRepository.isValidForHistory(entry.expression, entry.formattedResult, entry.rawResult)
+            }
+            .maxByOrNull { it.timestamp }
         if (latest != null) {
             val formattedResult = try {
                 val decimal = BigDecimal(latest.rawResult)

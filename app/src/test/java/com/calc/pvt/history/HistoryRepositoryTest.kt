@@ -3,6 +3,7 @@ package com.calc.pvt.history
 import android.content.SharedPreferences
 import com.calc.pvt.engine.BrandSignatureHelper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -164,11 +165,108 @@ class HistoryRepositoryTest {
         assertEquals(2, repo.size())
     }
 
+    @Test
+    fun legacyDataMigration_loadsMissingPinFieldsAsUnpinnedDefaults() {
+        val prefs = FakeSharedPreferences()
+        // Legacy 5-column payload lacking isPinned / pinnedAt fields
+        prefs.edit().putString(
+            "history_entries_json",
+            "legacy-1\t10+20\t30\t30\t1000\nlegacy-2\t5×5\t25\t25\t2000"
+        ).apply()
+
+        val repo = HistoryRepository(prefs, TestHistoryCodec)
+        val loaded = repo.getAll()
+        assertEquals(2, loaded.size)
+        // Sorted newest-first unpinned
+        assertEquals("legacy-2", loaded[0].id)
+        assertFalse(loaded[0].isPinned)
+        assertEquals(0L, loaded[0].pinnedAt)
+        assertEquals("legacy-1", loaded[1].id)
+        assertFalse(loaded[1].isPinned)
+        assertEquals(0L, loaded[1].pinnedAt)
+    }
+
+    @Test
+    fun pinUnpin_persistsMaintainsPinnedFirstOrderingAndSearchOrder() {
+        val prefs = FakeSharedPreferences()
+        val repo = HistoryRepository(prefs, TestHistoryCodec)
+
+        val e1 = repo.saveCalculation("10+10", "20", "20", timestamp = 100L)!!
+        val e2 = repo.saveCalculation("20+20", "40", "40", timestamp = 200L)!!
+        val e3 = repo.saveCalculation("30+30", "60", "60", timestamp = 300L)!!
+
+        // Pin e1 first, then e2 -> e2 (newest pinnedAt) at top, e1 second, e3 below
+        val pinned1 = repo.togglePin(e1.id, pinTimeMillis = 5000L)
+        assertNotNull(pinned1)
+        assertTrue(pinned1!!.isPinned)
+        val pinned2 = repo.togglePin(e2.id, pinTimeMillis = 6000L)
+        assertTrue(pinned2!!.isPinned)
+        assertEquals(listOf(e2.id, e1.id, e3.id), repo.getAll().map { it.id })
+
+        // New calculations and finalized drafts stay BELOW pinned entries
+        val e4 = repo.saveCalculation("40+40", "80", "80", timestamp = 400L)!!
+        val d5 = repo.upsertDraft(null, "50+50", "100", "100", timestamp = 500L)!!
+        repo.finalizeCalculation(d5.id, "50+50", "100", "100", timestamp = 550L)
+        assertEquals(listOf(e2.id, e1.id, d5.id, e4.id, e3.id), repo.getAll().map { it.id })
+
+        // Reload from SharedPreferences preserves pin state & exact pinned-first sort order
+        val reloaded = HistoryRepository(prefs, TestHistoryCodec)
+        assertEquals(listOf(e2.id, e1.id, d5.id, e4.id, e3.id), reloaded.getAll().map { it.id })
+        assertTrue(reloaded.hasPinnedEntries())
+
+        // Live search preserves pinned-first order (matches "0" in all 5 entries)
+        val searched = reloaded.search("0")
+        assertEquals(listOf(e2.id, e1.id, d5.id, e4.id, e3.id), searched.map { it.id })
+
+        // Unpinning e2 returns it to its chronological position (between e3 and e1)
+        val unpinned2 = reloaded.togglePin(e2.id)
+        assertFalse(unpinned2!!.isPinned)
+        assertEquals(0L, unpinned2.pinnedAt)
+        assertEquals(listOf(e1.id, d5.id, e4.id, e3.id, e2.id), reloaded.getAll().map { it.id })
+
+        // clearUnpinned keeps e1 safely while removing all unpinned items
+        reloaded.clearUnpinned()
+        assertEquals(listOf(e1.id), reloaded.getAll().map { it.id })
+    }
+
+    @Test
+    fun save_capAt200NeverPrunesPinnedEntries() {
+        val prefs = FakeSharedPreferences()
+        val repo = HistoryRepository(prefs, TestHistoryCodec)
+
+        val oldPinned1 = repo.saveCalculation("1+1", "2", "2", timestamp = 1L)!!
+        val oldPinned2 = repo.saveCalculation("2+2", "4", "4", timestamp = 2L)!!
+        repo.togglePin(oldPinned1.id, pinTimeMillis = 10L)
+        repo.togglePin(oldPinned2.id, pinTimeMillis = 20L)
+
+        // Add 210 newer unpinned entries
+        for (i in 10..219) {
+            repo.saveCalculation("$i+1", "${i + 1}", "${i + 1}", timestamp = i.toLong())
+        }
+
+        val all = repo.getAll()
+        assertEquals(HistoryRepository.MAX_ENTRIES, all.size)
+        // Both ancient pinned entries MUST still exist at the very top
+        assertEquals(oldPinned2.id, all[0].id)
+        assertEquals(oldPinned1.id, all[1].id)
+        assertTrue(all[0].isPinned && all[1].isPinned)
+        // Remaining 198 unpinned slots keep the newest 198 (219 down to 22; 10..21 pruned)
+        assertEquals("219+1", all[2].expression)
+        assertEquals("22+1", all.last().expression)
+    }
+
     private object TestHistoryCodec : HistoryRepository.HistoryJsonCodec {
         override fun encode(entries: List<HistoryEntry>): String {
             return entries.joinToString("\n") {
-                listOf(it.id, it.expression, it.formattedResult, it.rawResult, it.timestamp.toString())
-                    .joinToString("\t")
+                listOf(
+                    it.id,
+                    it.expression,
+                    it.formattedResult,
+                    it.rawResult,
+                    it.timestamp.toString(),
+                    it.isPinned.toString(),
+                    it.pinnedAt.toString()
+                ).joinToString("\t")
             }
         }
 
@@ -176,8 +274,19 @@ class HistoryRepositoryTest {
             if (raw.isBlank()) return emptyList()
             return raw.split("\n").mapNotNull { line ->
                 val parts = line.split("\t")
-                if (parts.size != 5) null
-                else HistoryEntry(parts[0], parts[1], parts[2], parts[3], parts[4].toLong())
+                when (parts.size) {
+                    5 -> HistoryEntry(parts[0], parts[1], parts[2], parts[3], parts[4].toLong())
+                    7 -> HistoryEntry(
+                        parts[0],
+                        parts[1],
+                        parts[2],
+                        parts[3],
+                        parts[4].toLong(),
+                        parts[5].toBoolean(),
+                        parts[6].toLong()
+                    )
+                    else -> null
+                }
             }
         }
     }

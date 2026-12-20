@@ -1,10 +1,12 @@
 package com.calc.pvt.history
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.calc.pvt.R
 import com.calc.pvt.databinding.ItemHistoryEntryBinding
 import com.calc.pvt.engine.NumberFormatter
 import java.text.SimpleDateFormat
@@ -60,6 +62,10 @@ class HistoryAdapter(
 
         fun bind(entry: HistoryEntry, formattedExpression: String, formattedTime: String) {
             boundEntry = entry
+            binding.root.setBackgroundResource(
+                if (entry.isPinned) R.drawable.bg_obsidian_card_pinned else R.drawable.bg_obsidian_card
+            )
+            binding.ivPinBadge.visibility = if (entry.isPinned) View.VISIBLE else View.GONE
             binding.tvHistoryTimestamp.text = formattedTime
             binding.tvHistoryExpression.text = formattedExpression
             binding.tvHistoryResult.text = entry.formattedResult

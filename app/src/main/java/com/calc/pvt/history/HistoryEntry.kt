@@ -8,5 +8,7 @@ data class HistoryEntry(
     val expression: String,
     val formattedResult: String,
     val rawResult: String,
-    val timestamp: Long
+    val timestamp: Long,
+    val isPinned: Boolean = false,
+    val pinnedAt: Long = 0L
 )

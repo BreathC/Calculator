@@ -28,6 +28,16 @@
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
 
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/ivPinBadge"
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:layout_marginStart="6dp"
+            android:contentDescription="@string/cd_pinned_entry"
+            android:src="@drawable/ic_pin"
+            android:tint="@color/accent_equals"
+            android:visibility="gone" />
+
         <Space
             android:layout_width="12dp"
             android:layout_height="1dp" />
