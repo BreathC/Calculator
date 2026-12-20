@@ -4,7 +4,6 @@
 
     <!-- Top Action Bar -->
     <string name="cd_tools_hub">Tools and Converters</string>
-    <string name="cd_floating_calc">Floating Calculator</string>
     <string name="cd_more_options">More options</string>
     <string name="cd_copy_result">Copy result</string>
     <string name="cd_backspace">Backspace</string>
@@ -73,6 +72,7 @@
     <string name="msg_wide_sci_active">Scientific keys are expanded in wide layout</string>
     <string name="menu_notes">Notes</string>
     <string name="menu_history">History</string>
+    <string name="menu_floating_calc">Floating Calculator</string>
     <string name="menu_settings">Settings</string>
 
     <!-- Static Launcher Shortcuts -->
@@ -86,7 +86,6 @@
     <string name="shortcut_notes_long">Encrypted Notes</string>
 
     <!-- History Screen -->
-    <string name="cd_history">History</string>
     <string name="cd_back">Back</string>
     <string name="cd_clear_history">Clear all history</string>
     <string name="cd_clear_search">Clear search</string>

@@ -1,10 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="22dp"
-    android:height="22dp"
+    android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Top-left soft rounded outlined tile -->
     <path
-        android:fillColor="#F5F6FA"
-        android:pathData="M4,4h6.5v6.5H4V4zM13.5,4H20v6.5h-6.5V4zM4,13.5h6.5V20H4V13.5zM13.5,13.5H20V20h-6.5V13.5z" />
+        android:fillColor="#00000000"
+        android:pathData="M6,4 H8.5 A2,2 0 0 1 10.5,6 V8.5 A2,2 0 0 1 8.5,10.5 H6 A2,2 0 0 1 4,8.5 V6 A2,2 0 0 1 6,4 Z"
+        android:strokeColor="#DCE0EA"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+    <!-- Top-right subtle rotated rounded bento diamond -->
+    <group
+        android:pivotX="16.75"
+        android:pivotY="7.25"
+        android:rotation="45">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M15.65,4.55 H17.85 A1.6,1.6 0 0 1 19.45,6.15 V8.35 A1.6,1.6 0 0 1 17.85,9.95 H15.65 A1.6,1.6 0 0 1 14.05,8.35 V6.15 A1.6,1.6 0 0 1 15.65,4.55 Z"
+            android:strokeColor="#DCE0EA"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.8" />
+    </group>
+    <!-- Bottom-left soft rounded outlined tile -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M6,13.5 H8.5 A2,2 0 0 1 10.5,15.5 V18 A2,2 0 0 1 8.5,20 H6 A2,2 0 0 1 4,18 V15.5 A2,2 0 0 1 6,13.5 Z"
+        android:strokeColor="#DCE0EA"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+    <!-- Bottom-right soft rounded outlined tile -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M15.5,13.5 H18 A2,2 0 0 1 20,15.5 V18 A2,2 0 0 1 18,20 H15.5 A2,2 0 0 1 13.5,18 V15.5 A2,2 0 0 1 15.5,13.5 Z"
+        android:strokeColor="#DCE0EA"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
 </vector>

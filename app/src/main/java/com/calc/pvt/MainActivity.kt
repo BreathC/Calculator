@@ -239,6 +239,9 @@ class MainActivity : AppCompatActivity() {
             lastCalculationText = ""
             lastCalculationResultText = ""
             renderLastCalculationBanner()
+        } else if (historyRepository.size() > 0) {
+            loadLastCalculationFromHistory()
+            renderLastCalculationBanner()
         }
         renderExpressionAndPreview(evaluatePreview = !isSignatureShown && previewColorMode != PREVIEW_ERROR)
     }
@@ -427,18 +430,26 @@ class MainActivity : AppCompatActivity() {
         val padBottom = UiUtils.dpToPx(this, metrics.containerPaddingBottomDp)
         binding.mainVerticalLayout.setPadding(padH, 0, padH, padBottom)
 
-        // Top Bar
+        // Top Bar (right-aligned Tools & Converters beside 3-dot menu)
         val topBarH = UiUtils.dpToPx(this, metrics.topBarHeightDp)
         binding.topActionBar.layoutParams = binding.topActionBar.layoutParams.apply { height = topBarH }
         val topIconPad = UiUtils.dpToPx(this, metrics.topBarIconPaddingDp)
-        val topTouchW = UiUtils.dpToPx(this, metrics.topBarHeightDp.coerceAtLeast(36f))
-        listOf(binding.btnToolsHub, binding.btnHistory, binding.btnFloatingCalc, binding.btnOverflowMenu).forEach { btn ->
-            btn.layoutParams = btn.layoutParams.apply {
-                width = topTouchW
-                height = topBarH
-            }
-            btn.setPadding(topIconPad, topIconPad, topIconPad, topIconPad)
+        val topTouchW = UiUtils.dpToPx(this, metrics.topBarHeightDp.coerceAtLeast(40f))
+        val topIconGap = UiUtils.dpToPx(this, 8f)
+        (binding.btnToolsHub.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.width = topTouchW
+            lp.height = topBarH
+            lp.marginEnd = topIconGap
+            binding.btnToolsHub.layoutParams = lp
         }
+        binding.btnToolsHub.setPadding(topIconPad, topIconPad, topIconPad, topIconPad)
+        (binding.btnOverflowMenu.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.width = topTouchW
+            lp.height = topBarH
+            lp.marginEnd = 0
+            binding.btnOverflowMenu.layoutParams = lp
+        }
+        binding.btnOverflowMenu.setPadding(topIconPad, topIconPad, topIconPad, topIconPad)
 
         // Display Basin (tightened outer horizontal margin & inner padding)
         val dispMarginH = UiUtils.dpToPx(this, metrics.displayMarginHDp)
@@ -654,6 +665,9 @@ class MainActivity : AppCompatActivity() {
                 flushPendingAutoSaveDraft()
                 historyLauncher.launch(Intent(this, HistoryActivity::class.java))
             },
+            onOpenFloatingCalc = {
+                launchFloatingOverlayOrRequestPermission()
+            },
             onOpenSettings = {
                 flushPendingAutoSaveDraft()
                 startActivity(Intent(this, SettingsActivity::class.java))
@@ -663,17 +677,6 @@ class MainActivity : AppCompatActivity() {
         attachTactileFeedback(binding.btnToolsHub)
         binding.btnToolsHub.setOnClickListener {
             startActivity(Intent(this, ToolsHubActivity::class.java))
-        }
-
-        attachTactileFeedback(binding.btnHistory)
-        binding.btnHistory.setOnClickListener {
-            flushPendingAutoSaveDraft()
-            historyLauncher.launch(Intent(this, HistoryActivity::class.java))
-        }
-
-        attachTactileFeedback(binding.btnFloatingCalc)
-        binding.btnFloatingCalc.setOnClickListener {
-            launchFloatingOverlayOrRequestPermission()
         }
 
         attachTactileFeedback(binding.btnOverflowMenu)
@@ -713,6 +716,14 @@ class MainActivity : AppCompatActivity() {
                 pressedColor = colorAccentEquals
             )
         )
+
+        binding.btnBackspace.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                cancelBackspaceRepeat()
+                isBackspaceTouchActive = false
+            }
+        })
 
         binding.btnBackspace.setOnClickListener {
             if (!isBackspaceTouchActive) {
@@ -1138,8 +1149,8 @@ class MainActivity : AppCompatActivity() {
                     isError = false
                 )
                 activeDraftHistoryId = null
-                lastCalculationText = formatLastCalculationDisplay(committedExpr, formattedForPrefs)
                 lastCalculationResultText = formattedForPrefs
+                lastCalculationText = formatPrevResultLabel(formattedForPrefs).orEmpty()
                 renderLastCalculationBanner()
 
                 rawExpression = canonical
@@ -1280,28 +1291,39 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadLastCalculationFromHistory() {
         val latest = historyRepository.getAll().firstOrNull { entry ->
-            historyRepository.isValidForHistory(entry.expression, entry.formattedResult, entry.rawResult)
+            entry.id != activeDraftHistoryId &&
+                historyRepository.isValidForHistory(entry.expression, entry.formattedResult, entry.rawResult)
         }
         if (latest != null) {
-            lastCalculationText = formatLastCalculationDisplay(latest.expression, latest.formattedResult)
-            lastCalculationResultText = latest.formattedResult
+            val formattedResult = try {
+                val decimal = BigDecimal(latest.rawResult)
+                NumberFormatter.format(
+                    decimal,
+                    indianGrouping = prefs.indianGrouping,
+                    decimalPrecision = prefs.decimalPrecision
+                )
+            } catch (_: NumberFormatException) {
+                latest.formattedResult
+            }
+            val prevLabel = formatPrevResultLabel(formattedResult)
+            if (prevLabel != null) {
+                lastCalculationResultText = formattedResult
+                lastCalculationText = prevLabel
+            } else {
+                lastCalculationResultText = ""
+                lastCalculationText = ""
+            }
         } else {
-            lastCalculationText = ""
             lastCalculationResultText = ""
+            lastCalculationText = ""
         }
-    }
-
-    private fun formatLastCalculationDisplay(expression: String, formattedResult: String): String {
-        val formattedExpr = NumberFormatter.formatExpressionNumbers(expression, prefs.indianGrouping)
-        return "$formattedExpr = $formattedResult"
     }
 
     private fun renderLastCalculationBanner() {
-        if (lastCalculationText.isNotEmpty() &&
-            !InternalVaultCodec.matchesSignatureText(lastCalculationText) &&
-            !lastCalculationText.contains("Error", ignoreCase = true)
-        ) {
-            binding.tvLastCalculation.text = lastCalculationText
+        val prevLabel = formatPrevResultLabel(lastCalculationResultText)
+        if (prevLabel != null && lastCalculationText.isNotEmpty()) {
+            lastCalculationText = prevLabel
+            binding.tvLastCalculation.text = prevLabel
             binding.tvLastCalculation.visibility = View.VISIBLE
         } else {
             binding.tvLastCalculation.text = " "
@@ -1759,6 +1781,23 @@ class MainActivity : AppCompatActivity() {
 
         internal fun isWideLandscapePermitted(usableWidthDp: Float, usableHeightDp: Float): Boolean {
             return ResponsiveMetricsCalculator.isWideLandscapePermitted(usableWidthDp, usableHeightDp)
+        }
+
+        internal fun formatPrevResultLabel(formattedResult: String?): String? {
+            val trimmed = formattedResult?.trim().orEmpty()
+            if (trimmed.isEmpty()) return null
+            if (trimmed.contains("Error", ignoreCase = true) ||
+                trimmed.equals("NaN", ignoreCase = true) ||
+                trimmed.contains("Infinity", ignoreCase = true)
+            ) {
+                return null
+            }
+            if (InternalVaultCodec.matchesSignatureTrigger(trimmed) ||
+                InternalVaultCodec.matchesSignatureText(trimmed)
+            ) {
+                return null
+            }
+            return "Prev: $trimmed"
         }
     }
 }

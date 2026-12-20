@@ -141,19 +141,51 @@ class ResponsiveMetricsCalculatorTest {
 
         assertTrue(t1.displayMarginHDp <= 4f && t1.displayPadHDp <= 12f)
         assertTrue(t1.memoryPillHeightDp in 30f..32f)
-        assertTrue(t1.backspaceWidthDp >= 52f && t1.backspaceHeightDp >= 38f)
+
+        // Master 1: Refined Backspace (44x34dp Tier 1) & Copy (40x34dp Tier 1) scaling smoothly across Tiers 1-4
+        assertEquals(44f, t1.backspaceWidthDp, 0.001f)
+        assertEquals(34f, t1.backspaceHeightDp, 0.001f)
+        assertEquals(40f, t1.copyButtonWidthDp, 0.001f)
+        assertEquals(34f, t1.copyButtonHeightDp, 0.001f)
         assertTrue(t1.backspaceWidthDp > t1.copyButtonWidthDp)
+
+        assertTrue(t2.backspaceWidthDp < t1.backspaceWidthDp && t3.backspaceWidthDp < t2.backspaceWidthDp && t4.backspaceWidthDp < t3.backspaceWidthDp)
+        assertTrue(t2.backspaceHeightDp < t1.backspaceHeightDp && t3.backspaceHeightDp < t2.backspaceHeightDp && t4.backspaceHeightDp < t3.backspaceHeightDp)
+        assertTrue(t2.copyButtonWidthDp < t1.copyButtonWidthDp && t3.copyButtonWidthDp < t2.copyButtonWidthDp && t4.copyButtonWidthDp < t3.copyButtonWidthDp)
 
         assertTrue(t2.memoryPillHeightDp < t1.memoryPillHeightDp)
         assertTrue(t3.memoryPillHeightDp < t2.memoryPillHeightDp)
         assertTrue(t4.memoryPillHeightDp <= t3.memoryPillHeightDp)
 
-        assertTrue(t1.lastCalcTextSp > t2.lastCalcTextSp && t2.lastCalcTextSp > t3.lastCalcTextSp && t3.lastCalcTextSp > t4.lastCalcTextSp)
+        // Master 1: Prev: <result> text sizes across all 4 tiers (12.5 / 11.5 / 10.5 / 9.5sp) + fontScale clamp
+        assertEquals(12.5f, t1.lastCalcTextSp, 0.001f)
+        assertEquals(11.5f, t2.lastCalcTextSp, 0.001f)
+        assertEquals(10.5f, t3.lastCalcTextSp, 0.001f)
+        assertEquals(9.5f, t4.lastCalcTextSp, 0.001f)
+        val t1LargeFont = ResponsiveMetricsCalculator.calculate(412f, 820f, isScientificExpanded = false, systemFontScale = 1.3f)
+        assertEquals(12.5f * 1.15f, t1LargeFont.lastCalcTextSp * 1.3f, 0.01f)
 
         // Stepped expression reduction steps down cleanly for 18+ digit expressions
         val shortSp = ResponsiveMetricsCalculator.computeSteppedExpressionTextSp(5, t1)
         val longSp = ResponsiveMetricsCalculator.computeSteppedExpressionTextSp(20, t1)
         assertEquals(t1.expressionTextSp, shortSp, 0.001f)
         assertTrue(longSp < shortSp && longSp >= t1.expressionMinTextSp)
+    }
+
+    @Test
+    fun master1_prevResultLabelFormatting_andExclusionGuards() {
+        assertEquals("Prev: 170", com.calc.pvt.MainActivity.formatPrevResultLabel("170"))
+        assertEquals("Prev: 12,500", com.calc.pvt.MainActivity.formatPrevResultLabel(" 12,500 "))
+        assertEquals("Prev: 1,25,000.5", com.calc.pvt.MainActivity.formatPrevResultLabel("1,25,000.5"))
+
+        assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel(null))
+        assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel(""))
+        assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel("   "))
+        assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel("Error"))
+        assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel("Division Error"))
+        assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel("NaN"))
+        assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel("Infinity"))
+        assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel("2732842"))
+        assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel("Powered by BreathC"))
     }
 }

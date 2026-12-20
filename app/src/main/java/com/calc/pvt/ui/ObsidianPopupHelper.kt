@@ -1,6 +1,7 @@
 package com.calc.pvt.ui
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.util.TypedValue
@@ -13,17 +14,19 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
 import com.calc.pvt.R
 import com.calc.pvt.core.UiUtils
 
 /**
  * Custom rounded dark obsidian overflow popup (#151619, zero square corner artifacts)
- * listing Notes, History, and Settings with pure crisp white (#F5F6FA) vector icons.
+ * listing Notes, History, Floating Calculator, and Settings with soft crisp (#D8DCE6) vector icons.
  */
 class ObsidianOverflowMenu(
     private val context: Context,
     private val onOpenNotes: () -> Unit,
     private val onOpenHistory: () -> Unit,
+    private val onOpenFloatingCalc: () -> Unit,
     private val onOpenSettings: () -> Unit
 ) {
 
@@ -61,6 +64,15 @@ class ObsidianOverflowMenu(
         )
         container.addView(
             createMenuItem(
+                iconRes = R.drawable.ic_floating_calc,
+                label = context.getString(R.string.menu_floating_calc)
+            ) {
+                dismiss()
+                onOpenFloatingCalc()
+            }
+        )
+        container.addView(
+            createMenuItem(
                 iconRes = R.drawable.ic_menu_settings,
                 label = context.getString(R.string.menu_settings)
             ) {
@@ -69,7 +81,7 @@ class ObsidianOverflowMenu(
             }
         )
 
-        val widthPx = UiUtils.dpToPx(context, 196f)
+        val widthPx = UiUtils.dpToPx(context, 214f)
         val popup = PopupWindow(
             container,
             widthPx,
@@ -117,8 +129,10 @@ class ObsidianOverflowMenu(
             }
         }
 
+        val iconTint = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.overflow_icon_soft))
         val icon = ImageView(context).apply {
             setImageResource(iconRes)
+            ImageViewCompat.setImageTintList(this, iconTint)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
                 marginEnd = iconGap

@@ -10,10 +10,12 @@
     <color name="accent_equals">#CCD5FF</color>
     <color name="text_primary">#F5F6FA</color>
     <color name="text_secondary">#A0A4B0</color>
-    <color name="text_last_calc">#7E8596</color>
+    <color name="text_last_calc">#7A8294</color>
     <color name="text_input_hint">#59606F</color>
     <color name="memory_text_inactive">#C5CBD8</color>
     <color name="backspace_normal">#D8DDE8</color>
+    <color name="header_icon_soft">#DCE0EA</color>
+    <color name="overflow_icon_soft">#D8DCE6</color>
     <color name="hub_icon_soft">#BCC3D0</color>
     <color name="hub_tab_active_text">#E8ECF4</color>
     <color name="hub_card_title">#E6E9F0</color>
