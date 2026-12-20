@@ -84,6 +84,8 @@ class FloatingOverlayService : Service() {
 
     private var lastCornerBasicDp = -1f
     private var lastCornerSciDp = -1f
+    private var lastCornerSciToggleDp = -1f
+    private var lastSciToggleActive: Boolean? = null
     private var lastSliderThumbSizePx = -1
     private var lastLayoutMetrics: OverlayLayoutMetrics? = null
 
@@ -92,6 +94,8 @@ class FloatingOverlayService : Service() {
 
     private var colorTextPrimary = 0
     private var colorTextSecondary = 0
+    private var colorTextLastCalc = 0
+    private var colorHeaderIconSoft = 0
     private var colorBackspaceNormal = 0
     private var colorAccentEquals = 0
     private var colorDangerCrimson = 0
@@ -115,6 +119,12 @@ class FloatingOverlayService : Service() {
 
     private val autoSaveRunnable = Runnable {
         flushPendingAutoSaveDraft()
+    }
+
+    private val scrollExprToEndRunnable = Runnable {
+        if (isOverlayAttached && ::binding.isInitialized) {
+            binding.hsvOverlayExpr.fullScroll(View.FOCUS_RIGHT)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -147,6 +157,7 @@ class FloatingOverlayService : Service() {
         setupMoveAndResizeHandles()
         setupUtilityAndKeypad(themedContext)
         updateAngleAndInvUi()
+        updateSciTrayVisibility()
         renderExpressionAndPreview(evaluatePreview = false)
         applyBoundsAndScale()
 
@@ -162,6 +173,7 @@ class FloatingOverlayService : Service() {
         if (intent != null && ::binding.isInitialized) {
             val initialExpr = intent.getStringExtra(EXTRA_INITIAL_EXPRESSION)
             val initialSci = intent.getBooleanExtra(EXTRA_INITIAL_SCI_MODE, false)
+            var sizeChanged = false
             if (!initialExpr.isNullOrEmpty()) {
                 rawExpression = initialExpr
                 justCommittedResult = false
@@ -170,8 +182,25 @@ class FloatingOverlayService : Service() {
             }
             if (initialSci && !isScientificMode) {
                 isScientificMode = true
+                currentHeightPx += FloatingOverlayBoundsCalculator.scientificHeightDeltaPx(
+                    resources.displayMetrics.density,
+                    currentWidthPx
+                )
+                sizeChanged = true
             }
             updateSciTrayVisibility()
+            if (sizeChanged) {
+                applyBoundsAndScale()
+                safeUpdateWindowLayout()
+            } else {
+                lastLayoutMetrics?.let { metrics ->
+                    applyKeyBackgroundsIfChanged(
+                        metrics.keyCornerRadiusDp,
+                        metrics.sciCornerRadiusDp,
+                        metrics.sciToggleCornerRadiusDp
+                    )
+                }
+            }
             renderExpressionAndPreview(evaluatePreview = rawExpression.isNotEmpty())
         }
         return START_NOT_STICKY
@@ -196,6 +225,8 @@ class FloatingOverlayService : Service() {
     private fun cacheColors(ctx: Context) {
         colorTextPrimary = ContextCompat.getColor(ctx, R.color.text_primary)
         colorTextSecondary = ContextCompat.getColor(ctx, R.color.text_secondary)
+        colorTextLastCalc = ContextCompat.getColor(ctx, R.color.text_last_calc)
+        colorHeaderIconSoft = ContextCompat.getColor(ctx, R.color.header_icon_soft)
         colorBackspaceNormal = ContextCompat.getColor(ctx, R.color.backspace_normal)
         colorAccentEquals = ContextCompat.getColor(ctx, R.color.accent_equals)
         colorDangerCrimson = ContextCompat.getColor(ctx, R.color.danger_crimson)
@@ -294,7 +325,7 @@ class FloatingOverlayService : Service() {
         var touchStartRawX = 0f
         var touchStartRawY = 0f
 
-        binding.overlayTopDragBar.setOnTouchListener { _, event ->
+        binding.overlayTopDragZone.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     dragStartX = currentX
@@ -599,8 +630,10 @@ class FloatingOverlayService : Service() {
 
     private fun toggleScientificMode() {
         isScientificMode = !isScientificMode
-        val density = resources.displayMetrics.density.coerceAtLeast(1f)
-        val deltaH = (92f * density).roundToInt()
+        val deltaH = FloatingOverlayBoundsCalculator.scientificHeightDeltaPx(
+            resources.displayMetrics.density,
+            currentWidthPx
+        )
         currentHeightPx = if (isScientificMode) {
             currentHeightPx + deltaH
         } else {
@@ -613,12 +646,16 @@ class FloatingOverlayService : Service() {
 
     private fun updateSciTrayVisibility() {
         binding.overlaySciTray.visibility = if (isScientificMode) View.VISIBLE else View.GONE
+        binding.tvOverlayAngleBadge.visibility = if (isScientificMode) View.GONE else View.VISIBLE
         binding.btnOverlaySciToggle.setTextColor(
-            if (isScientificMode) colorAccentEquals else colorTextPrimary
+            if (isScientificMode) colorTextPrimary else colorHeaderIconSoft
         )
         binding.btnOvSciKey.setTextColor(
             if (isScientificMode) colorAccentEquals else colorTextPrimary
         )
+        lastLayoutMetrics?.let { metrics ->
+            applySciToggleBackgroundIfChanged(metrics.sciToggleCornerRadiusDp)
+        }
     }
 
     private fun toggleAngleMode() {
@@ -736,17 +773,18 @@ class FloatingOverlayService : Service() {
         }
         binding.tvOverlayExpr.text = shownExpr
         lastLayoutMetrics?.let { applyOverlaySteppedExprSize(shownExpr, it) }
-        binding.hsvOverlayExpr.post {
-            if (isOverlayAttached) {
-                binding.hsvOverlayExpr.fullScroll(View.FOCUS_RIGHT)
-            }
-        }
+        mainHandler.removeCallbacks(scrollExprToEndRunnable)
+        mainHandler.post(scrollExprToEndRunnable)
 
         if (!evaluatePreview) {
             mainHandler.removeCallbacks(autoSaveRunnable)
             if (!isSignatureShown && !isErrorPreview) {
-                binding.tvOverlayPreview.text = lastPreviewText
-                binding.tvOverlayPreview.setTextColor(colorTextSecondary)
+                if (rawExpression.isEmpty()) {
+                    showIdlePrevOrEmpty()
+                } else {
+                    binding.tvOverlayPreview.text = lastPreviewText
+                    binding.tvOverlayPreview.setTextColor(colorTextSecondary)
+                }
             }
             return
         }
@@ -756,7 +794,11 @@ class FloatingOverlayService : Service() {
             lastPreviewText = ""
             lastPreviewRawResult = ""
             isErrorPreview = false
-            binding.tvOverlayPreview.text = ""
+            if (justCommittedResult) {
+                binding.tvOverlayPreview.text = ""
+            } else {
+                showIdlePrevOrEmpty()
+            }
             return
         }
 
@@ -792,6 +834,16 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    private fun showIdlePrevOrEmpty() {
+        val prevLabel = MainActivity.formatPrevResultLabel(prefs.lastCalcResult)
+        if (prevLabel != null) {
+            binding.tvOverlayPreview.text = prevLabel
+            binding.tvOverlayPreview.setTextColor(colorTextLastCalc)
+        } else {
+            binding.tvOverlayPreview.text = ""
+        }
+    }
+
     private fun applyOverlaySteppedExprSize(shownExpr: String, metrics: OverlayLayoutMetrics) {
         var targetSp = FloatingOverlayBoundsCalculator.steppedExpressionTextSp(shownExpr.length, metrics)
         binding.tvOverlayExpr.setTextSize(TypedValue.COMPLEX_UNIT_SP, targetSp)
@@ -800,7 +852,7 @@ class FloatingOverlayService : Service() {
         val availW = if (containerW > 0) {
             (containerW - binding.tvOverlayExpr.paddingLeft - binding.tvOverlayExpr.paddingRight).toFloat()
         } else {
-            (metrics.widthPx - UiUtils.dpToPx(this, 16f) - metrics.displayPaddingHPx * 2 - UiUtils.dpToPx(this, 6f))
+            (metrics.widthPx - metrics.containerPadHPx * 2 - metrics.displayPaddingHPx * 2 - UiUtils.dpToPx(this, 6f))
                 .coerceAtLeast(1)
                 .toFloat()
         }
@@ -891,6 +943,21 @@ class FloatingOverlayService : Service() {
         layoutParams.x = currentX
         layoutParams.y = currentY
 
+        // Outer padding, top drag pill & compact bottom padding
+        binding.overlayContentColumn.setPadding(
+            metrics.containerPadHPx,
+            metrics.containerPadTopPx,
+            metrics.containerPadHPx,
+            metrics.containerPadBottomPx
+        )
+        binding.overlayBasicKeypad.setPadding(0, 0, 0, metrics.keypadPadBottomPx)
+
+        binding.viewOverlayDragPill.layoutParams?.let { lp ->
+            lp.width = metrics.dragPillWidthPx
+            lp.height = metrics.dragPillHeightPx
+            binding.viewOverlayDragPill.layoutParams = lp
+        }
+
         // Top drag bar + proportional icons + scaled opacity slider
         binding.overlayTopDragBar.layoutParams?.let { lp ->
             lp.height = metrics.headerHeightPx
@@ -902,6 +969,7 @@ class FloatingOverlayService : Service() {
             binding.btnOverlaySciToggle.layoutParams = lp
         }
         binding.btnOverlaySciToggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.sciToggleTextSp)
+        binding.tvOverlayOpacityPct.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.opacityTextSp)
 
         val topPad = ((metrics.headerIconSizePx - metrics.topBarIconVisualPx) / 2).coerceAtLeast(1)
         listOf(binding.btnOverlayExpand, binding.btnOverlayClose).forEach { btn ->
@@ -938,6 +1006,17 @@ class FloatingOverlayService : Service() {
             lp.height = metrics.utilityHeightPx
             binding.overlayUtilityRow.layoutParams = lp
         }
+        binding.tvOverlayAngleBadge.layoutParams?.let { lp ->
+            lp.height = metrics.angleBadgeHeightPx
+            binding.tvOverlayAngleBadge.layoutParams = lp
+        }
+        binding.tvOverlayAngleBadge.setPadding(
+            metrics.angleBadgePadHPx,
+            0,
+            metrics.angleBadgePadHPx,
+            0
+        )
+        binding.tvOverlayAngleBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.angleBadgeTextSp)
 
         val copyPadH = ((metrics.copyBtnWidthPx - metrics.copyIconVisualPx) / 2).coerceAtLeast(1)
         val copyPadV = ((metrics.copyBtnHeightPx - metrics.copyIconVisualPx) / 2).coerceAtLeast(1)
@@ -960,18 +1039,17 @@ class FloatingOverlayService : Service() {
             metrics.backspacePadVPx
         )
 
-        binding.overlayFooterBar.layoutParams?.let { lp ->
-            lp.height = metrics.footerHeightPx
-            binding.overlayFooterBar.layoutParams = lp
-        }
-        val resizePadH = ((metrics.resizeBtnWidthPx - metrics.resizeIconVisualPx) / 2).coerceAtLeast(1)
-        val resizePadV = ((metrics.footerHeightPx - metrics.resizeIconVisualPx) / 2).coerceAtLeast(1)
+        val resizeEdgePad = UiUtils.dpToPx(this, 4f)
+        val resizePadStart = (metrics.resizeTouchWidthPx - metrics.resizeIconVisualPx - resizeEdgePad)
+            .coerceAtLeast(1)
+        val resizePadTop = (metrics.resizeTouchHeightPx - metrics.resizeIconVisualPx - resizeEdgePad)
+            .coerceAtLeast(1)
         binding.btnOverlayResize.layoutParams?.let { lp ->
-            lp.width = metrics.resizeBtnWidthPx
-            lp.height = metrics.footerHeightPx
+            lp.width = metrics.resizeTouchWidthPx
+            lp.height = metrics.resizeTouchHeightPx
             binding.btnOverlayResize.layoutParams = lp
         }
-        binding.btnOverlayResize.setPadding(resizePadH, resizePadV, resizePadH, resizePadV)
+        binding.btnOverlayResize.setPadding(resizePadStart, resizePadTop, resizeEdgePad, resizeEdgePad)
 
         // Apply gap & scaled height to Scientific rows
         val sciRows = listOf(binding.ovSciRow1, binding.ovSciRow2, binding.ovSciRow3)
@@ -997,7 +1075,7 @@ class FloatingOverlayService : Service() {
         }
 
         // Apply spacebar-style wide 0 width aligned flush with Columns 1 + 2
-        val keypadRowW = (currentWidthPx - UiUtils.dpToPx(this, 16f)).coerceAtLeast(1)
+        val keypadRowW = (currentWidthPx - metrics.containerPadHPx * 2).coerceAtLeast(1)
         val wideZeroPx = ResponsiveMetricsCalculator.computeWideZeroGapOnlyWidthPx(keypadRowW, metrics.keyGapPx)
         (binding.btnOv0.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.width = wideZeroPx
@@ -1015,7 +1093,11 @@ class FloatingOverlayService : Service() {
         binding.btnOvEquals.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.opTextSp)
         sciKeys.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.sciTextSp) }
 
-        applyKeyBackgroundsIfChanged(metrics.keyCornerRadiusDp, metrics.sciCornerRadiusDp)
+        applyKeyBackgroundsIfChanged(
+            metrics.keyCornerRadiusDp,
+            metrics.sciCornerRadiusDp,
+            metrics.sciToggleCornerRadiusDp
+        )
     }
 
     private fun applyGapBetweenChildren(row: LinearLayout, gapPx: Int) {
@@ -1031,7 +1113,11 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun applyKeyBackgroundsIfChanged(basicCornerDp: Float, sciCornerDp: Float) {
+    private fun applyKeyBackgroundsIfChanged(
+        basicCornerDp: Float,
+        sciCornerDp: Float,
+        sciToggleCornerDp: Float
+    ) {
         if (abs(basicCornerDp - lastCornerBasicDp) >= 0.5f) {
             lastCornerBasicDp = basicCornerDp
             numberKeys.forEach { it.background = NeuDrawable.createNumberKey(this, basicCornerDp) }
@@ -1042,7 +1128,19 @@ class FloatingOverlayService : Service() {
         if (abs(sciCornerDp - lastCornerSciDp) >= 0.5f) {
             lastCornerSciDp = sciCornerDp
             sciKeys.forEach { it.background = NeuDrawable.createFunctionKey(this, sciCornerDp) }
-            binding.btnOverlaySciToggle.background = NeuDrawable.createFunctionKey(this, sciCornerDp)
+        }
+        applySciToggleBackgroundIfChanged(sciToggleCornerDp)
+    }
+
+    private fun applySciToggleBackgroundIfChanged(sciToggleCornerDp: Float) {
+        if (lastSciToggleActive != isScientificMode || abs(sciToggleCornerDp - lastCornerSciToggleDp) >= 0.4f) {
+            lastSciToggleActive = isScientificMode
+            lastCornerSciToggleDp = sciToggleCornerDp
+            binding.btnOverlaySciToggle.background = if (isScientificMode) {
+                NeuDrawable.createOperatorKey(this, sciToggleCornerDp)
+            } else {
+                NeuDrawable.createFunctionKey(this, sciToggleCornerDp)
+            }
         }
     }
 
@@ -1143,7 +1241,7 @@ class FloatingOverlayService : Service() {
     private fun releaseViewListeners() {
         if (!::binding.isInitialized) return
         binding.seekOverlayOpacity.setOnSeekBarChangeListener(null)
-        binding.overlayTopDragBar.setOnTouchListener(null)
+        binding.overlayTopDragZone.setOnTouchListener(null)
         binding.btnOverlayResize.setOnTouchListener(null)
         binding.btnOverlayBackspace.setOnTouchListener(null)
     }

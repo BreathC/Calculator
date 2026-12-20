@@ -1,796 +1,803 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rootOverlayCard"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_floating_obsidian"
     android:clipChildren="false"
-    android:clipToPadding="false"
-    android:orientation="vertical"
-    android:paddingStart="8dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="8dp"
-    android:paddingBottom="4dp">
+    android:clipToPadding="false">
 
-    <!-- Top Drag Handle Bar: Drag area + Sci Toggle + Slim Opacity Slider + Expand + Close -->
     <LinearLayout
-        android:id="@+id/overlayTopDragBar"
+        android:id="@+id/overlayContentColumn"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/btnOverlaySciToggle"
-            android:layout_width="32dp"
-            android:layout_height="28dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:padding="0dp"
-            android:text="@string/key_sci_toggle"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/tvOverlayOpacityPct"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="95%"
-            android:textColor="@color/text_secondary"
-            android:textSize="10sp" />
-
-        <SeekBar
-            android:id="@+id/seekOverlayOpacity"
-            android:layout_width="0dp"
-            android:layout_height="28dp"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:max="70"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:progress="65"
-            android:progressDrawable="@drawable/seekbar_slim_progress"
-            android:splitTrack="false"
-            android:thumb="@drawable/seekbar_slim_thumb" />
-
-        <androidx.appcompat.widget.AppCompatImageButton
-            android:id="@+id/btnOverlayExpand"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Expand to full calculator"
-            android:padding="7dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_open_in_full" />
-
-        <androidx.appcompat.widget.AppCompatImageButton
-            android:id="@+id/btnOverlayClose"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Close floating calculator"
-            android:padding="7dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_close" />
-    </LinearLayout>
-
-    <!-- Display Basin -->
-    <LinearLayout
-        android:id="@+id/overlayDisplayBasin"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:background="@drawable/bg_display_basin"
-        android:gravity="end|center_vertical"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="vertical"
         android:paddingStart="10dp"
         android:paddingTop="6dp"
         android:paddingEnd="10dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="10dp">
 
-        <HorizontalScrollView
-            android:id="@+id/hsvOverlayExpr"
+        <!-- Top Drag Zone: Centered Drag Pill + Single Compact Minimalist Header Row -->
+        <LinearLayout
+            android:id="@+id/overlayTopDragZone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:fillViewport="true"
-            android:overScrollMode="never"
-            android:scrollbars="none">
+            android:orientation="vertical">
 
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/tvOverlayExpr"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:gravity="end|center_vertical"
-                android:hint="0"
-                android:includeFontPadding="false"
-                android:paddingStart="4dp"
-                android:paddingEnd="2dp"
-                android:singleLine="true"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-        </HorizontalScrollView>
+            <View
+                android:id="@+id/viewOverlayDragPill"
+                android:layout_width="28dp"
+                android:layout_height="3.5dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="3dp"
+                android:background="@drawable/bg_overlay_drag_pill" />
 
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/tvOverlayPreview"
+            <LinearLayout
+                android:id="@+id/overlayTopDragBar"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOverlaySciToggle"
+                    android:layout_width="34dp"
+                    android:layout_height="26dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_sci_toggle"
+                    android:textColor="@color/header_icon_soft"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <SeekBar
+                    android:id="@+id/seekOverlayOpacity"
+                    android:layout_width="0dp"
+                    android:layout_height="26dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="2dp"
+                    android:layout_weight="1"
+                    android:max="70"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:progress="65"
+                    android:progressDrawable="@drawable/seekbar_slim_progress"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/seekbar_slim_thumb" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/tvOverlayOpacityPct"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="95%"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="9.5sp" />
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/btnOverlayExpand"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Expand to full calculator"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_open_in_full" />
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/btnOverlayClose"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Close floating calculator"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_close" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Display Basin -->
+        <LinearLayout
+            android:id="@+id/overlayDisplayBasin"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_overlay_display_basin"
             android:gravity="end|center_vertical"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:singleLine="true"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp" />
-    </LinearLayout>
-
-    <!-- Utility Bar: Angle badge + Copy + Responsive BackspaceKeyDrawable -->
-    <LinearLayout
-        android:id="@+id/overlayUtilityRow"
-        android:layout_width="match_parent"
-        android:layout_height="32dp"
-        android:layout_marginTop="4dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/tvOverlayAngleBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="24dp"
-            android:background="@drawable/bg_memory_pill"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
+            android:orientation="vertical"
             android:paddingStart="9dp"
+            android:paddingTop="6dp"
             android:paddingEnd="9dp"
-            android:text="DEG"
-            android:textColor="@color/text_secondary"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:paddingBottom="6dp">
 
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
+            <HorizontalScrollView
+                android:id="@+id/hsvOverlayExpr"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:fillViewport="true"
+                android:overScrollMode="never"
+                android:scrollbars="none">
 
-        <androidx.appcompat.widget.AppCompatImageButton
-            android:id="@+id/btnOverlayCopy"
-            android:layout_width="34dp"
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/tvOverlayExpr"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:gravity="end|center_vertical"
+                    android:hint="0"
+                    android:includeFontPadding="false"
+                    android:paddingStart="2dp"
+                    android:paddingEnd="2dp"
+                    android:singleLine="true"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_secondary"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+            </HorizontalScrollView>
+
+            <androidx.appcompat.widget.AppCompatTextView
+                android:id="@+id/tvOverlayPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:gravity="end|center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Utility Bar: Angle badge (hidden when Sci tray open) + Copy + Responsive BackspaceKeyDrawable -->
+        <LinearLayout
+            android:id="@+id/overlayUtilityRow"
+            android:layout_width="match_parent"
             android:layout_height="30dp"
-            android:layout_marginEnd="6dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/cd_copy_result"
-            android:padding="6dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_copy" />
-
-        <androidx.appcompat.widget.AppCompatImageView
-            android:id="@+id/btnOverlayBackspace"
-            android:layout_width="42dp"
-            android:layout_height="30dp"
-            android:clickable="true"
-            android:contentDescription="@string/cd_backspace"
-            android:focusable="true"
-            android:padding="4dp"
-            android:scaleType="centerInside" />
-    </LinearLayout>
-
-    <!-- Fixed 3-Row Scientific Tray -->
-    <LinearLayout
-        android:id="@+id/overlaySciTray"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:orientation="vertical"
-        android:visibility="gone">
-
-        <!-- Sci Row 1 -->
-        <LinearLayout
-            android:id="@+id/ovSciRow1"
-            android:layout_width="match_parent"
-            android:layout_height="28dp"
-            android:orientation="horizontal">
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvDegRad"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_deg"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvInv"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_inv"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvSin"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_sin"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvCos"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_cos"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvTan"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_tan"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <!-- Sci Row 2 -->
-        <LinearLayout
-            android:id="@+id/ovSciRow2"
-            android:layout_width="match_parent"
-            android:layout_height="28dp"
             android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvLn"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
+                android:id="@+id/tvOverlayAngleBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:background="@drawable/bg_memory_pill"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_ln"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+                android:paddingStart="9dp"
+                android:paddingEnd="9dp"
+                android:text="DEG"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                android:textStyle="bold" />
 
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvLog"
+            <Space
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_log"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+                android:layout_height="1dp"
+                android:layout_weight="1" />
 
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvRecip"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_reciprocal"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/btnOverlayCopy"
+                android:layout_width="32dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="6dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_copy_result"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_copy" />
 
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvPow2"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_pow2"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvSqrt"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_sqrt"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp" />
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/btnOverlayBackspace"
+                android:layout_width="40dp"
+                android:layout_height="28dp"
+                android:clickable="true"
+                android:contentDescription="@string/cd_backspace"
+                android:focusable="true"
+                android:padding="4dp"
+                android:scaleType="centerInside" />
         </LinearLayout>
 
-        <!-- Sci Row 3 -->
+        <!-- Fixed 3-Row Scientific Tray -->
         <LinearLayout
-            android:id="@+id/ovSciRow3"
+            android:id="@+id/overlaySciTray"
             android:layout_width="match_parent"
-            android:layout_height="28dp"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal">
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvLParen"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_lparen"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvRParen"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_rparen"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvPowY"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_powy"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvPi"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_pi"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvEuler"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_e"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvFact"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/sci_fact"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- 4-Column Basic Keypad -->
-    <LinearLayout
-        android:id="@+id/overlayBasicKeypad"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="4dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
-
-        <!-- Row 1: AC, √π, %, ÷ -->
-        <LinearLayout
-            android:id="@+id/ovRow1"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvAc"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_ac"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvSciKey"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_sci_toggle"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvPercent"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_percent"
-                android:textColor="@color/text_primary"
-                android:textSize="17sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvDiv"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_div"
-                android:textColor="@color/text_primary"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Row 2: 7, 8, 9, × -->
-        <LinearLayout
-            android:id="@+id/ovRow2"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="4dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv7"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_7"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv8"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_8"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv9"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_9"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvMul"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_mul"
-                android:textColor="@color/text_primary"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Row 3: 4, 5, 6, − -->
-        <LinearLayout
-            android:id="@+id/ovRow3"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="4dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv4"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_4"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv5"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_5"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv6"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_6"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvSub"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_sub"
-                android:textColor="@color/text_primary"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Row 4: 1, 2, 3, + -->
-        <LinearLayout
-            android:id="@+id/ovRow4"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="4dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv1"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_1"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv2"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_2"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv3"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_3"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvAdd"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_add"
-                android:textColor="@color/text_primary"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Row 5: Wide 0, ., = -->
-        <LinearLayout
-            android:id="@+id/ovRow5"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="4dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOv0"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="2"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_0"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvDot"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_dot"
-                android:textColor="@color/text_primary"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/btnOvEquals"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:padding="0dp"
-                android:text="@string/key_equals"
-                android:textColor="@color/canvas_obsidian"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- Bottom Resize Strip with Bottom-Right Drag-to-Resize Handle -->
-    <LinearLayout
-        android:id="@+id/overlayFooterBar"
-        android:layout_width="match_parent"
-        android:layout_height="20dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/tvOverlayStatusHint"
-            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:paddingStart="4dp"
-            android:text="Drag top to move • corner to resize"
-            android:textColor="@color/text_secondary"
-            android:textSize="9sp" />
+            android:layout_marginTop="4dp"
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <androidx.appcompat.widget.AppCompatImageView
-            android:id="@+id/btnOverlayResize"
-            android:layout_width="28dp"
-            android:layout_height="20dp"
-            android:clickable="true"
-            android:contentDescription="Resize floating calculator"
-            android:focusable="true"
-            android:padding="3dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_resize_corner" />
+            <!-- Sci Row 1 -->
+            <LinearLayout
+                android:id="@+id/ovSciRow1"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvDegRad"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_deg"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvInv"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_inv"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvSin"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_sin"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvCos"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_cos"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvTan"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_tan"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Sci Row 2 -->
+            <LinearLayout
+                android:id="@+id/ovSciRow2"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvLn"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_ln"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvLog"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_log"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvRecip"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_reciprocal"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvPow2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_pow2"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvSqrt"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_sqrt"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Sci Row 3 -->
+            <LinearLayout
+                android:id="@+id/ovSciRow3"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvLParen"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_lparen"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvRParen"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_rparen"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvPowY"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_powy"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvPi"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_pi"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvEuler"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_e"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvFact"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/sci_fact"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 4-Column Basic Keypad -->
+        <LinearLayout
+            android:id="@+id/overlayBasicKeypad"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="4dp"
+            android:layout_weight="1"
+            android:paddingBottom="4dp"
+            android:orientation="vertical">
+
+            <!-- Row 1: AC, √π, %, ÷ -->
+            <LinearLayout
+                android:id="@+id/ovRow1"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvAc"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_ac"
+                    android:textColor="@color/text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvSciKey"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_sci_toggle"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvPercent"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_percent"
+                    android:textColor="@color/text_primary"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvDiv"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_div"
+                    android:textColor="@color/text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Row 2: 7, 8, 9, × -->
+            <LinearLayout
+                android:id="@+id/ovRow2"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="4dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv7"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_7"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv8"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_8"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv9"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_9"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvMul"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_mul"
+                    android:textColor="@color/text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Row 3: 4, 5, 6, − -->
+            <LinearLayout
+                android:id="@+id/ovRow3"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="4dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_4"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_5"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_6"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvSub"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_sub"
+                    android:textColor="@color/text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Row 4: 1, 2, 3, + -->
+            <LinearLayout
+                android:id="@+id/ovRow4"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="4dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_1"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_2"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv3"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_3"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvAdd"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_add"
+                    android:textColor="@color/text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Row 5: Wide 0, ., = -->
+            <LinearLayout
+                android:id="@+id/ovRow5"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="4dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOv0"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="2"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_0"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvDot"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_dot"
+                    android:textColor="@color/text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnOvEquals"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:padding="0dp"
+                    android:text="@string/key_equals"
+                    android:textColor="@color/canvas_obsidian"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+
+    <!-- Subtle Minimalist Diagonal Bottom-Right Resize Grip -->
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/btnOverlayResize"
+        android:layout_width="22dp"
+        android:layout_height="18dp"
+        android:layout_gravity="bottom|end"
+        android:clickable="true"
+        android:contentDescription="Resize floating calculator"
+        android:focusable="true"
+        android:paddingStart="6dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="4dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_resize_corner" />
+</FrameLayout>
