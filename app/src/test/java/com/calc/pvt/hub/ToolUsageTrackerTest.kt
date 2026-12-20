@@ -8,29 +8,51 @@ import org.junit.Test
 class ToolUsageTrackerTest {
 
     @Test
-    fun registry_hasExact14DailyToolsAnd16UnitConverters() {
-        assertEquals(14, ToolRegistry.dailyTools.size)
+    fun registry_hasMergedDateDiff_13DailyTools_16Converters_andCleanShortSubtitles() {
+        assertEquals(13, ToolRegistry.dailyTools.size)
         assertEquals(16, ToolRegistry.unitConverters.size)
-        assertEquals(30, ToolRegistry.allTools.size)
-        assertEquals(30, ToolRegistry.allTools.map { it.id }.toSet().size)
+        assertEquals(29, ToolRegistry.allTools.size)
+        assertEquals(29, ToolRegistry.allTools.map { it.id }.toSet().size)
 
+        // Merged Age & Date Diff -> single "Date Difference" card; no separate Age card
+        assertEquals(null, ToolRegistry.findById(ToolRegistry.LEGACY_TOOL_AGE))
+        val dateDiff = ToolRegistry.findById(ToolRegistry.TOOL_DATE_DIFF)
+        assertEquals("Date Difference", dateDiff?.title)
+        assertEquals("Age & date gap", dateDiff?.subtitle)
+
+        // Numeral subtitle fixed
+        val numeral = ToolRegistry.findById(ToolRegistry.CONV_NUMERAL)
+        assertEquals("Bin, Oct, Dec, Hex", numeral?.subtitle)
+
+        // Standalone Gold & Silver and Profit & Margin remain registered
         val metal = ToolRegistry.findById(ToolRegistry.TOOL_METAL_RATES)
         val profit = ToolRegistry.findById(ToolRegistry.TOOL_PROFIT_MARGIN)
         assertEquals("Gold & Silver", metal?.title)
         assertEquals("Profit & Margin", profit?.title)
         assertEquals(ToolCategory.DAILY_TOOL, metal?.category)
         assertEquals(ToolCategory.DAILY_TOOL, profit?.category)
+
+        // Zero subtitles > 22 characters (prevents awkward 2-line wrapping or '...' truncation)
+        for (tool in ToolRegistry.allTools) {
+            assertTrue(
+                "Subtitle too long for ${tool.id}: '${tool.subtitle}' (${tool.subtitle.length})",
+                tool.subtitle.length <= 22
+            )
+        }
     }
 
     @Test
-    fun usageTracker_handlesNew14ToolsWithLegacyPrefsAndSearch() {
+    fun usageTracker_handlesLegacyAgeAndNewToolsSafely() {
         val prefs = FakeSharedPreferences()
-        // Legacy prefs containing only older tool counts
-        prefs.edit().putInt("usage_count_${ToolRegistry.TOOL_GST}", 3).apply()
+        // Legacy prefs containing older tool counts + removed tool_age key
+        prefs.edit()
+            .putInt("usage_count_${ToolRegistry.TOOL_GST}", 3)
+            .putInt("usage_count_${ToolRegistry.LEGACY_TOOL_AGE}", 99)
+            .apply()
         val tracker = ToolUsageTracker(prefs)
 
         val initialSorted = tracker.sortByUsage(ToolRegistry.dailyTools)
-        assertEquals(14, initialSorted.size)
+        assertEquals(13, initialSorted.size)
         assertEquals(ToolRegistry.TOOL_GST, initialSorted[0].id)
 
         // Recording opens for standalone Gold & Silver and Profit & Margin sorts them to top
@@ -42,7 +64,7 @@ class ToolUsageTrackerTest {
         assertEquals(ToolRegistry.TOOL_PROFIT_MARGIN, updated[1].id)
         assertEquals(ToolRegistry.TOOL_GST, updated[2].id)
 
-        // Search preserves usage frequency across all 14 daily tools (e.g. matching "rate" or "gst")
+        // Search preserves usage frequency across daily tools (e.g. matching "rate")
         val rateMatches = tracker.filterAndSort(ToolRegistry.dailyTools, "rate")
         assertTrue(rateMatches.size >= 3)
         assertEquals(ToolRegistry.TOOL_METAL_RATES, rateMatches[0].id)
@@ -65,7 +87,7 @@ class ToolUsageTrackerTest {
         val sorted = tracker.sortByUsage(ToolRegistry.dailyTools)
         // Highest count first: GST (5)
         assertEquals(ToolRegistry.TOOL_GST, sorted[0].id)
-        // Tie at 2 opens broken by defaultOrder: BMI (order 1) before Discount (order 4)
+        // Tie at 2 opens broken by defaultOrder: BMI (order 3) before Discount (order 5)
         assertEquals(ToolRegistry.TOOL_BMI, sorted[1].id)
         assertEquals(ToolRegistry.TOOL_DISCOUNT, sorted[2].id)
         // Remaining 0-count tools follow defaultOrder starting with Currency (order 0)

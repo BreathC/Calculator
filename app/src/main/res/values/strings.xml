@@ -111,7 +111,7 @@
 
     <!-- Tools & Converters Hub -->
     <string name="hub_title">Tools &amp; Converters</string>
-    <string name="hub_tab_daily">Daily Tools (14)</string>
+    <string name="hub_tab_daily">Daily Tools (13)</string>
     <string name="hub_tab_converters">Unit Converter (16)</string>
     <string name="hub_search_hint">Search tools &amp; converters…</string>
     <string name="hub_no_matches">No matching tools found</string>

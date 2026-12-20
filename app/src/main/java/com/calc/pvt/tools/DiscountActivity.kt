@@ -1,13 +1,11 @@
 package com.calc.pvt.tools
 
-import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.LayoutToolDiscountBinding
 import com.calc.pvt.tools.engine.DiscountEngine
 
@@ -59,18 +57,15 @@ class DiscountActivity : BaseDailyToolActivity() {
                 recalculate()
             }
         })
-
-        contentBinding.btnOpenProfitFromDiscount.setOnClickListener {
-            UiUtils.performHaptic(it)
-            startActivity(Intent(this, ProfitMarginActivity::class.java))
-        }
     }
 
     private fun rebuildDiscountChips() {
         populateChipRow(
             container = contentBinding.discountChipRow,
             labels = presetDiscounts.map { "$it%" },
-            selectedIndex = selectedChipIndex
+            selectedIndex = selectedChipIndex,
+            padHDp = 12f,
+            gapDp = 6f
         ) { idx ->
             selectedChipIndex = idx
             updatingFromChip = true

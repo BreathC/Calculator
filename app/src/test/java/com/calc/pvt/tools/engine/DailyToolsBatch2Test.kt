@@ -195,10 +195,10 @@ class DailyToolsBatch2Test {
         assertEquals(0, goldPct.gst3Percent.compareTo(BigDecimal("2640")))
         assertEquals(0, goldPct.grandTotal.compareTo(BigDecimal("90640")))
 
-        // Silver 100g @ 100/g = 10,000 + making 15/g (1,500) = 11,500 -> 3% GST = 345 -> Grand = 11,845
+        // Silver 999: 100g @ 100/g = 10,000 + making 15/g (1,500) = 11,500 -> 3% GST = 345 -> Grand = 11,845
         val silverPerG = MetalRatesEngine.estimateJewelry(
             weightGrams = BigDecimal("100"),
-            purity = MetalRatesEngine.MetalPurity.SILVER,
+            purity = MetalRatesEngine.MetalPurity.SILVER_999,
             makingChargeValue = BigDecimal("15"),
             makingChargeIsPercent = false,
             gold24kPerGramInr = gold24k,
@@ -209,6 +209,60 @@ class DailyToolsBatch2Test {
         assertEquals(0, silverPerG.makingCharge.compareTo(BigDecimal("1500")))
         assertEquals(0, silverPerG.gst3Percent.compareTo(BigDecimal("345")))
         assertEquals(0, silverPerG.grandTotal.compareTo(BigDecimal("11845")))
+    }
+
+    @Test
+    fun metalRates_all3GoldAndAll6SilverGradesExactFineness() {
+        val gold24k = BigDecimal("12000")
+        val silver999 = BigDecimal("999")
+
+        assertEquals(3, MetalRatesEngine.goldPurities.size)
+        assertEquals(6, MetalRatesEngine.silverPurities.size)
+
+        // Gold 24K, 22K, 18K
+        assertEquals(0, MetalRatesEngine.ratePerGram(MetalRatesEngine.MetalPurity.GOLD_24K, gold24k, silver999).compareTo(BigDecimal("12000")))
+        assertEquals(0, MetalRatesEngine.ratePerGram(MetalRatesEngine.MetalPurity.GOLD_22K, gold24k, silver999).compareTo(BigDecimal("11000")))
+        assertEquals(0, MetalRatesEngine.ratePerGram(MetalRatesEngine.MetalPurity.GOLD_18K, gold24k, silver999).compareTo(BigDecimal("9000")))
+
+        // Silver 999, 970, 925, 900, 835, 800 scaled by gradeFineness / 999
+        val expectedRates = mapOf(
+            MetalRatesEngine.MetalPurity.SILVER_999 to BigDecimal("999"),
+            MetalRatesEngine.MetalPurity.SILVER_970 to BigDecimal("970"),
+            MetalRatesEngine.MetalPurity.SILVER_925 to BigDecimal("925"),
+            MetalRatesEngine.MetalPurity.SILVER_900 to BigDecimal("900"),
+            MetalRatesEngine.MetalPurity.SILVER_835 to BigDecimal("835"),
+            MetalRatesEngine.MetalPurity.SILVER_800 to BigDecimal("800")
+        )
+        for ((purity, expectedPerGram) in expectedRates) {
+            val est = MetalRatesEngine.estimateJewelry(
+                weightGrams = BigDecimal("10"),
+                purity = purity,
+                makingChargeValue = BigDecimal("10"),
+                makingChargeIsPercent = true,
+                gold24kPerGramInr = gold24k,
+                silverPerGramInr = silver999
+            )
+            assertEquals(0, est.ratePerGramInr.compareTo(expectedPerGram))
+            // 10g * expected + 10% making + 3% GST
+            val metal = expectedPerGram.multiply(BigDecimal("10"))
+            val making = expectedPerGram // 10% of 10*expected = expected
+            val sub = metal.add(making)
+            val gst = sub.multiply(BigDecimal("0.03"))
+            val grand = sub.add(gst)
+            assertEquals(0, est.grandTotal.compareTo(grand))
+        }
+
+        // Blank / zero weight on Sterling 925 returns 0 total safely while retaining per-gram rate
+        val blankEst = MetalRatesEngine.estimateJewelry(
+            weightGrams = BigDecimal.ZERO,
+            purity = MetalRatesEngine.MetalPurity.SILVER_925,
+            makingChargeValue = BigDecimal.ZERO,
+            makingChargeIsPercent = false,
+            gold24kPerGramInr = gold24k,
+            silverPerGramInr = silver999
+        )
+        assertEquals(0, blankEst.ratePerGramInr.compareTo(BigDecimal("925")))
+        assertEquals(0, blankEst.grandTotal.compareTo(BigDecimal.ZERO))
     }
 
     @Test

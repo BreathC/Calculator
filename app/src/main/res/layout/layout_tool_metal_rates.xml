@@ -39,7 +39,7 @@
             android:src="@drawable/ic_refresh" />
     </LinearLayout>
 
-    <!-- Gold & Silver Rate Snapshot Cards -->
+    <!-- Gold & Silver Rate Snapshot Card -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -94,29 +94,110 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- Purity Selector -->
+    <!-- Step A: Metal Segmented Selector (Gold | Silver) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_obsidian_card"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tabMetalGold"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Gold"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tabMetalSilver"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Silver"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Step B: Dynamic Purity Grid (3 Gold grades or 3x2 Silver grades) -->
     <androidx.appcompat.widget.AppCompatTextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="10dp"
         android:includeFontPadding="false"
-        android:text="Jewelry Estimator Purity"
+        android:text="Purity Grade"
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 
-    <HorizontalScrollView
+    <LinearLayout
+        android:id="@+id/goldPurityRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:overScrollMode="never"
-        android:scrollbars="none">
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="horizontal" />
 
-        <LinearLayout
-            android:id="@+id/metalPurityChipRow"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
+    <LinearLayout
+        android:id="@+id/silverPurityGrid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:visibility="gone" />
+
+    <!-- Making Charge % vs ₹/g Toggle (Directly ABOVE Inputs) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_obsidian_card"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tabMakingPercent"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Making %"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tabMakingPerGram"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Making ₹/g"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <!-- Weight & Making Charge Inputs -->
     <LinearLayout
@@ -190,43 +271,5 @@
                 android:textColorHint="@color/text_input_hint"
                 android:textSize="16sp" />
         </LinearLayout>
-    </LinearLayout>
-
-    <!-- Making Charge % vs ₹/g Toggle -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_obsidian_card"
-        android:orientation="horizontal"
-        android:padding="4dp">
-
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/tabMakingPercent"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="Making %"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/tabMakingPerGram"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="Making ₹/g"
-            android:textSize="13sp"
-            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

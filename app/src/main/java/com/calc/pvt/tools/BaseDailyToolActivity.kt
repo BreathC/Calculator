@@ -263,11 +263,13 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
         container: LinearLayout,
         labels: List<String>,
         selectedIndex: Int,
+        padHDp: Float = 14f,
+        gapDp: Float = 8f,
         onSelect: (Int) -> Unit
     ) {
         container.removeAllViews()
-        val padH = UiUtils.dpToPx(this, 14f)
-        val marginEnd = UiUtils.dpToPx(this, 8f)
+        val padH = UiUtils.dpToPx(this, padHDp)
+        val marginEnd = UiUtils.dpToPx(this, gapDp)
         val heightPx = UiUtils.dpToPx(this, 36f)
 
         labels.forEachIndexed { idx, label ->

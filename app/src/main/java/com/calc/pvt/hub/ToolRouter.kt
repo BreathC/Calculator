@@ -45,7 +45,12 @@ object ToolRouter {
         toolId: String,
         tracker: ToolUsageTracker = ToolUsageTracker.getInstance(context)
     ): DispatchResult? {
-        val tool = ToolRegistry.findById(toolId) ?: return null
+        val resolvedId = if (toolId == ToolRegistry.LEGACY_TOOL_AGE) {
+            ToolRegistry.TOOL_DATE_DIFF
+        } else {
+            toolId
+        }
+        val tool = ToolRegistry.findById(resolvedId) ?: return null
         return openTool(context, tool, tracker)
     }
 
@@ -108,13 +113,6 @@ object ToolRouter {
                 context.startActivity(intent)
                 return DispatchResult.Ready(tool, "tool:date_diff")
             }
-            ToolRegistry.TOOL_AGE -> {
-                val intent = Intent(context, AgeDateActivity::class.java).apply {
-                    putExtra(AgeDateActivity.EXTRA_INITIAL_TAB, AgeDateActivity.TAB_AGE)
-                }
-                context.startActivity(intent)
-                return DispatchResult.Ready(tool, "tool:age")
-            }
             ToolRegistry.TOOL_TIP -> {
                 context.startActivity(Intent(context, TipSplitActivity::class.java))
                 return DispatchResult.Ready(tool, "tool:tip")
@@ -137,7 +135,6 @@ object ToolRouter {
             ToolRegistry.TOOL_METAL_RATES -> "tool:metal_rates"
             ToolRegistry.TOOL_PROFIT_MARGIN -> "tool:profit_margin"
             ToolRegistry.TOOL_BMI -> "tool:bmi"
-            ToolRegistry.TOOL_AGE -> "tool:age"
             ToolRegistry.TOOL_DATE_DIFF -> "tool:date_diff"
             ToolRegistry.TOOL_DISCOUNT -> "tool:discount"
             ToolRegistry.TOOL_GST -> "tool:gst"
