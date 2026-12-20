@@ -8,17 +8,23 @@ import org.junit.Test
 class ToolUsageTrackerTest {
 
     @Test
-    fun registry_hasMergedDateDiff_13DailyTools_16Converters_andCleanShortSubtitles() {
-        assertEquals(13, ToolRegistry.dailyTools.size)
+    fun registry_hasMergedDateDiff_14DailyTools_16Converters_andCleanShortSubtitles() {
+        assertEquals(14, ToolRegistry.dailyTools.size)
         assertEquals(16, ToolRegistry.unitConverters.size)
-        assertEquals(29, ToolRegistry.allTools.size)
-        assertEquals(29, ToolRegistry.allTools.map { it.id }.toSet().size)
+        assertEquals(30, ToolRegistry.allTools.size)
+        assertEquals(30, ToolRegistry.allTools.map { it.id }.toSet().size)
 
         // Merged Age & Date Diff -> single "Date Difference" card; no separate Age card
         assertEquals(null, ToolRegistry.findById(ToolRegistry.LEGACY_TOOL_AGE))
         val dateDiff = ToolRegistry.findById(ToolRegistry.TOOL_DATE_DIFF)
         assertEquals("Date Difference", dateDiff?.title)
         assertEquals("Age & date gap", dateDiff?.subtitle)
+
+        // Daily Tool #14: Price Compare registered cleanly
+        val priceCompare = ToolRegistry.findById(ToolRegistry.TOOL_PRICE_COMPARE)
+        assertEquals("Price Compare", priceCompare?.title)
+        assertEquals("Best value per unit", priceCompare?.subtitle)
+        assertEquals(ToolCategory.DAILY_TOOL, priceCompare?.category)
 
         // Numeral subtitle fixed
         val numeral = ToolRegistry.findById(ToolRegistry.CONV_NUMERAL)
@@ -52,17 +58,19 @@ class ToolUsageTrackerTest {
         val tracker = ToolUsageTracker(prefs)
 
         val initialSorted = tracker.sortByUsage(ToolRegistry.dailyTools)
-        assertEquals(13, initialSorted.size)
+        assertEquals(14, initialSorted.size)
         assertEquals(ToolRegistry.TOOL_GST, initialSorted[0].id)
 
-        // Recording opens for standalone Gold & Silver and Profit & Margin sorts them to top
+        // Recording opens for standalone Gold & Silver, Profit & Margin, and Price Compare sorts them cleanly
+        repeat(6) { tracker.recordOpen(ToolRegistry.TOOL_PRICE_COMPARE) }
         repeat(5) { tracker.recordOpen(ToolRegistry.TOOL_METAL_RATES) }
         repeat(4) { tracker.recordOpen(ToolRegistry.TOOL_PROFIT_MARGIN) }
 
         val updated = tracker.sortByUsage(ToolRegistry.dailyTools)
-        assertEquals(ToolRegistry.TOOL_METAL_RATES, updated[0].id)
-        assertEquals(ToolRegistry.TOOL_PROFIT_MARGIN, updated[1].id)
-        assertEquals(ToolRegistry.TOOL_GST, updated[2].id)
+        assertEquals(ToolRegistry.TOOL_PRICE_COMPARE, updated[0].id)
+        assertEquals(ToolRegistry.TOOL_METAL_RATES, updated[1].id)
+        assertEquals(ToolRegistry.TOOL_PROFIT_MARGIN, updated[2].id)
+        assertEquals(ToolRegistry.TOOL_GST, updated[3].id)
 
         // Search preserves usage frequency across daily tools (e.g. matching "rate")
         val rateMatches = tracker.filterAndSort(ToolRegistry.dailyTools, "rate")

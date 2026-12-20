@@ -3,11 +3,11 @@ package com.calc.pvt.hub
 import com.calc.pvt.R
 
 /**
- * Authoritative catalog of Daily Tools (13 in Master 3, 14 in Master 4) and 16 Unit Converters.
+ * Authoritative catalog of 14 Daily Tools and 16 Unit Converters (30 tools total).
  */
 object ToolRegistry {
 
-    // Daily Tool IDs
+    // 14 Daily Tool IDs
     const val TOOL_CURRENCY = "tool_currency"
     const val TOOL_METAL_RATES = "tool_metal_rates"
     const val TOOL_PROFIT_MARGIN = "tool_profit_margin"
@@ -21,6 +21,7 @@ object ToolRegistry {
     const val TOOL_PERCENTAGE = "tool_percentage"
     const val TOOL_FUEL = "tool_fuel"
     const val TOOL_TEXT_COUNTER = "tool_text_counter"
+    const val TOOL_PRICE_COMPARE = "tool_price_compare"
 
     // Legacy ID redirected in router & safely ignored in prefs
     internal const val LEGACY_TOOL_AGE = "tool_age"
@@ -56,7 +57,8 @@ object ToolRegistry {
         ToolItem(TOOL_INTEREST, "Interest", "SIP & FD compound", ToolCategory.DAILY_TOOL, 9, R.drawable.ic_tool_interest, "compound simple savings sip fd"),
         ToolItem(TOOL_PERCENTAGE, "Percentage", "Change, ratio & share", ToolCategory.DAILY_TOOL, 10, R.drawable.ic_tool_percentage, "percent ratio increase decrease"),
         ToolItem(TOOL_FUEL, "Fuel Cost", "Trip cost & mileage", ToolCategory.DAILY_TOOL, 11, R.drawable.ic_tool_fuel, "gas petrol diesel ev trip cost"),
-        ToolItem(TOOL_TEXT_COUNTER, "Text Counter", "Words, chars & time", ToolCategory.DAILY_TOOL, 12, R.drawable.ic_tool_text_counter, "text counter word character unicode reading speaking bytes paragraph line url email")
+        ToolItem(TOOL_TEXT_COUNTER, "Text Counter", "Words, chars & time", ToolCategory.DAILY_TOOL, 12, R.drawable.ic_tool_text_counter, "text counter word character unicode reading speaking bytes paragraph line url email"),
+        ToolItem(TOOL_PRICE_COMPARE, "Price Compare", "Best value per unit", ToolCategory.DAILY_TOOL, 13, R.drawable.ic_tool_price_compare, "price compare unit value weight volume count length best deal")
     )
 
     val unitConverters: List<ToolItem> = listOf(

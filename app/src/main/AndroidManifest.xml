@@ -138,6 +138,12 @@
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
         <activity
+            android:name=".tools.PriceCompareActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Calculator"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
             android:name=".notes.NotesActivity"
             android:exported="false"
             android:theme="@style/Theme.Calculator"

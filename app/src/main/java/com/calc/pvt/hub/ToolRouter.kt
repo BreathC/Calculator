@@ -12,6 +12,7 @@ import com.calc.pvt.tools.FuelCostActivity
 import com.calc.pvt.tools.GstActivity
 import com.calc.pvt.tools.MetalRatesActivity
 import com.calc.pvt.tools.PercentageActivity
+import com.calc.pvt.tools.PriceCompareActivity
 import com.calc.pvt.tools.ProfitMarginActivity
 import com.calc.pvt.tools.SipFdActivity
 import com.calc.pvt.tools.TextCounterActivity
@@ -129,10 +130,15 @@ object ToolRouter {
                 context.startActivity(Intent(context, MetalRatesActivity::class.java))
                 return DispatchResult.Ready(tool, "tool:metal_rates")
             }
+            ToolRegistry.TOOL_PRICE_COMPARE -> {
+                context.startActivity(Intent(context, PriceCompareActivity::class.java))
+                return DispatchResult.Ready(tool, "tool:price_compare")
+            }
         }
         val routeKey = when (tool.id) {
             ToolRegistry.TOOL_CURRENCY -> "tool:currency"
             ToolRegistry.TOOL_METAL_RATES -> "tool:metal_rates"
+            ToolRegistry.TOOL_PRICE_COMPARE -> "tool:price_compare"
             ToolRegistry.TOOL_PROFIT_MARGIN -> "tool:profit_margin"
             ToolRegistry.TOOL_BMI -> "tool:bmi"
             ToolRegistry.TOOL_DATE_DIFF -> "tool:date_diff"

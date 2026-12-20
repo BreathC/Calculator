@@ -154,7 +154,12 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
         }
     }
 
-    protected fun setMetricRow(index: Int, label: String?, value: String?) {
+    protected fun setMetricRow(
+        index: Int,
+        label: String?,
+        value: String?,
+        highlight: Boolean = false
+    ) {
         val row: View
         val tvLabel: AppCompatTextView
         val tvValue: AppCompatTextView
@@ -187,6 +192,8 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
             row.visibility = View.VISIBLE
             tvLabel.text = label
             tvValue.text = value
+            tvLabel.setTextColor(if (highlight) colorAccentEquals else colorTextSecondary)
+            tvValue.setTextColor(if (highlight) colorAccentEquals else colorTextPrimary)
         }
     }
 
@@ -326,13 +333,16 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
         mainHandler.postDelayed(hideSnackbarRunnable, 1500L)
     }
 
+    protected open fun getHeroCopyText(): String = heroCopyValue
+
     private fun copyHeroValue() {
-        if (heroCopyValue.isEmpty()) {
+        val toCopy = getHeroCopyText()
+        if (toCopy.isEmpty()) {
             showSnackbar(getString(R.string.msg_nothing_to_copy))
             return
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText(getToolTitle(), heroCopyValue))
+        clipboard?.setPrimaryClip(ClipData.newPlainText(getToolTitle(), toCopy))
         UiUtils.performConfirmHaptic(baseBinding.btnCopyHero)
         showSnackbar(getString(R.string.msg_copied))
     }
