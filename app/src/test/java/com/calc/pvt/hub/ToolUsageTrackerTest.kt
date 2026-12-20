@@ -8,11 +8,45 @@ import org.junit.Test
 class ToolUsageTrackerTest {
 
     @Test
-    fun registry_hasExact12DailyToolsAnd16UnitConverters() {
-        assertEquals(12, ToolRegistry.dailyTools.size)
+    fun registry_hasExact14DailyToolsAnd16UnitConverters() {
+        assertEquals(14, ToolRegistry.dailyTools.size)
         assertEquals(16, ToolRegistry.unitConverters.size)
-        assertEquals(28, ToolRegistry.allTools.size)
-        assertEquals(28, ToolRegistry.allTools.map { it.id }.toSet().size)
+        assertEquals(30, ToolRegistry.allTools.size)
+        assertEquals(30, ToolRegistry.allTools.map { it.id }.toSet().size)
+
+        val metal = ToolRegistry.findById(ToolRegistry.TOOL_METAL_RATES)
+        val profit = ToolRegistry.findById(ToolRegistry.TOOL_PROFIT_MARGIN)
+        assertEquals("Gold & Silver", metal?.title)
+        assertEquals("Profit & Margin", profit?.title)
+        assertEquals(ToolCategory.DAILY_TOOL, metal?.category)
+        assertEquals(ToolCategory.DAILY_TOOL, profit?.category)
+    }
+
+    @Test
+    fun usageTracker_handlesNew14ToolsWithLegacyPrefsAndSearch() {
+        val prefs = FakeSharedPreferences()
+        // Legacy prefs containing only older tool counts
+        prefs.edit().putInt("usage_count_${ToolRegistry.TOOL_GST}", 3).apply()
+        val tracker = ToolUsageTracker(prefs)
+
+        val initialSorted = tracker.sortByUsage(ToolRegistry.dailyTools)
+        assertEquals(14, initialSorted.size)
+        assertEquals(ToolRegistry.TOOL_GST, initialSorted[0].id)
+
+        // Recording opens for standalone Gold & Silver and Profit & Margin sorts them to top
+        repeat(5) { tracker.recordOpen(ToolRegistry.TOOL_METAL_RATES) }
+        repeat(4) { tracker.recordOpen(ToolRegistry.TOOL_PROFIT_MARGIN) }
+
+        val updated = tracker.sortByUsage(ToolRegistry.dailyTools)
+        assertEquals(ToolRegistry.TOOL_METAL_RATES, updated[0].id)
+        assertEquals(ToolRegistry.TOOL_PROFIT_MARGIN, updated[1].id)
+        assertEquals(ToolRegistry.TOOL_GST, updated[2].id)
+
+        // Search preserves usage frequency across all 14 daily tools (e.g. matching "rate" or "gst")
+        val rateMatches = tracker.filterAndSort(ToolRegistry.dailyTools, "rate")
+        assertTrue(rateMatches.size >= 3)
+        assertEquals(ToolRegistry.TOOL_METAL_RATES, rateMatches[0].id)
+        assertEquals(ToolRegistry.TOOL_GST, rateMatches[1].id)
     }
 
     @Test
@@ -71,6 +105,10 @@ class ToolUsageTrackerTest {
         assertEquals(3, ToolsHubActivity.computeGridSpanCount(839.9f))
         assertEquals(4, ToolsHubActivity.computeGridSpanCount(840f))
         assertEquals(4, ToolsHubActivity.computeGridSpanCount(1200f))
+
+        assertEquals(20f, ToolsHubActivity.computeHubIconDp(320f), 0.001f)
+        assertEquals(22f, ToolsHubActivity.computeHubIconDp(412f), 0.001f)
+        assertEquals(24f, ToolsHubActivity.computeHubIconDp(768f), 0.001f)
     }
 
     private class FakeSharedPreferences : SharedPreferences {

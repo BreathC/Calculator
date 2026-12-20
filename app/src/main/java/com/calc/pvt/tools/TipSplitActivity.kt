@@ -21,9 +21,9 @@ class TipSplitActivity : BaseDailyToolActivity() {
     private val tipPresets = listOf("5", "10", "12", "15", "20")
 
     private var selectedChipIndex = 1 // 10%
-    private var peopleCount = 2
     private var roundUpPerPerson = false
     private var updatingTipFromChip = false
+    private var updatingPeopleProgrammatically = false
 
     override fun getToolTitle(): String = "Tip & Bill Split"
 
@@ -36,7 +36,6 @@ class TipSplitActivity : BaseDailyToolActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
             selectedChipIndex = savedInstanceState.getInt(STATE_CHIP_IDX, 1)
-            peopleCount = savedInstanceState.getInt(STATE_PEOPLE, 2).coerceIn(1, 500)
             roundUpPerPerson = savedInstanceState.getBoolean(STATE_ROUND_UP, false)
         }
         setupControls()
@@ -46,7 +45,6 @@ class TipSplitActivity : BaseDailyToolActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_CHIP_IDX, selectedChipIndex)
-        outState.putInt(STATE_PEOPLE, peopleCount)
         outState.putBoolean(STATE_ROUND_UP, roundUpPerPerson)
     }
 
@@ -60,7 +58,7 @@ class TipSplitActivity : BaseDailyToolActivity() {
             override fun afterTextChanged(s: Editable?) {
                 if (!updatingTipFromChip) {
                     val text = s?.toString()?.trim() ?: ""
-                    val newIdx = tipPresets.indexOf(text)
+                    val newIdx = if (text.isEmpty()) selectedChipIndex else tipPresets.indexOf(text)
                     if (newIdx != selectedChipIndex) {
                         selectedChipIndex = newIdx
                         rebuildTipChips()
@@ -70,21 +68,30 @@ class TipSplitActivity : BaseDailyToolActivity() {
             }
         })
 
+        contentBinding.etPeopleCount.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (!updatingPeopleProgrammatically) {
+                    updatePeopleStepperButtons()
+                    recalculate()
+                }
+            }
+        })
+
         contentBinding.btnPeopleMinus.setOnClickListener {
             UiUtils.performHaptic(it)
-            if (peopleCount > 1) {
-                peopleCount--
-                updatePeopleUi()
-                recalculate()
+            val current = resolvePeopleCount()
+            if (current > 1) {
+                setPeopleField(current - 1)
             }
         }
 
         contentBinding.btnPeoplePlus.setOnClickListener {
             UiUtils.performHaptic(it)
-            if (peopleCount < 500) {
-                peopleCount++
-                updatePeopleUi()
-                recalculate()
+            val current = resolvePeopleCount()
+            if (current < 500) {
+                setPeopleField(current + 1)
             }
         }
 
@@ -102,7 +109,7 @@ class TipSplitActivity : BaseDailyToolActivity() {
             recalculate()
         }
 
-        updatePeopleUi()
+        updatePeopleStepperButtons()
         updateRoundToggleUi()
     }
 
@@ -114,18 +121,38 @@ class TipSplitActivity : BaseDailyToolActivity() {
         ) { idx ->
             selectedChipIndex = idx
             updatingTipFromChip = true
-            contentBinding.etTipCustom.setText(tipPresets[idx])
-            contentBinding.etTipCustom.setSelection(tipPresets[idx].length)
+            contentBinding.etTipCustom.setText("")
+            contentBinding.etTipCustom.hint = tipPresets[idx]
             updatingTipFromChip = false
             rebuildTipChips()
             recalculate()
         }
     }
 
-    private fun updatePeopleUi() {
-        contentBinding.tvPeopleCount.text = peopleCount.toString()
-        contentBinding.btnPeopleMinus.alpha = if (peopleCount <= 1) 0.4f else 1f
-        contentBinding.btnPeoplePlus.alpha = if (peopleCount >= 500) 0.4f else 1f
+    private fun resolvePeopleCount(): Int {
+        return parseDecimal(contentBinding.etPeopleCount, BigDecimal.ONE)
+            .coerceIn(BigDecimal.ONE, BigDecimal(500))
+            .toInt()
+    }
+
+    private fun setPeopleField(value: Int) {
+        updatingPeopleProgrammatically = true
+        if (value <= 1) {
+            contentBinding.etPeopleCount.setText("")
+        } else {
+            val txt = value.toString()
+            contentBinding.etPeopleCount.setText(txt)
+            contentBinding.etPeopleCount.setSelection(txt.length)
+        }
+        updatingPeopleProgrammatically = false
+        updatePeopleStepperButtons()
+        recalculate()
+    }
+
+    private fun updatePeopleStepperButtons() {
+        val current = resolvePeopleCount()
+        contentBinding.btnPeopleMinus.alpha = if (current <= 1) 0.4f else 1f
+        contentBinding.btnPeoplePlus.alpha = if (current >= 500) 0.4f else 1f
     }
 
     private fun updateRoundToggleUi() {
@@ -140,7 +167,13 @@ class TipSplitActivity : BaseDailyToolActivity() {
         if (!::contentBinding.isInitialized) return
         val bill = parseDecimal(contentBinding.etTipBill)
         val tax = parseDecimal(contentBinding.etTipTax)
-        val tip = parseDecimal(contentBinding.etTipCustom)
+        val chipTip = if (selectedChipIndex in tipPresets.indices) {
+            BigDecimal(tipPresets[selectedChipIndex])
+        } else {
+            BigDecimal.ZERO
+        }
+        val tip = parseDecimal(contentBinding.etTipCustom, chipTip)
+        val peopleCount = resolvePeopleCount()
 
         val result = TipSplitEngine.calculate(
             billAmount = bill,
@@ -175,7 +208,6 @@ class TipSplitActivity : BaseDailyToolActivity() {
 
     companion object {
         private const val STATE_CHIP_IDX = "state_tip_chip_idx"
-        private const val STATE_PEOPLE = "state_tip_people"
         private const val STATE_ROUND_UP = "state_tip_round_up"
     }
 }

@@ -40,7 +40,6 @@ class ProfitMarginActivity : BaseDailyToolActivity() {
             UiUtils.performHaptic(it)
             if (isReverseMode) {
                 isReverseMode = false
-                contentBinding.etSellingOrTargetMargin.setText("750")
                 updateModeUi()
                 recalculate()
             }
@@ -49,7 +48,6 @@ class ProfitMarginActivity : BaseDailyToolActivity() {
             UiUtils.performHaptic(it)
             if (!isReverseMode) {
                 isReverseMode = true
-                contentBinding.etSellingOrTargetMargin.setText("25")
                 updateModeUi()
                 recalculate()
             }
@@ -68,9 +66,11 @@ class ProfitMarginActivity : BaseDailyToolActivity() {
         if (isReverseMode) {
             styleSegmentedToggle(contentBinding.tabProfitReverse, contentBinding.tabProfitStandard)
             contentBinding.tvSecondFieldLabel.text = "Target Margin (%)"
+            contentBinding.etSellingOrTargetMargin.hint = "e.g. 25"
         } else {
             styleSegmentedToggle(contentBinding.tabProfitStandard, contentBinding.tabProfitReverse)
             contentBinding.tvSecondFieldLabel.text = "Selling Price"
+            contentBinding.etSellingOrTargetMargin.hint = "0"
         }
     }
 

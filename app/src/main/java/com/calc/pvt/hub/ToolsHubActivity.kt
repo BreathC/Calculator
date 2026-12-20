@@ -23,7 +23,7 @@ import com.calc.pvt.databinding.ActivityToolsHubBinding
 import kotlin.math.abs
 
 /**
- * Tools & Converters Hub displaying Daily Tools (12) as Tab 1 and Unit Converter (16) as Tab 2,
+ * Tools & Converters Hub displaying Daily Tools (14) as Tab 1 and Unit Converter (16) as Tab 2,
  * with live usage-sorted search, responsive GridLayoutManager, and dynamic WindowInsets.
  */
 class ToolsHubActivity : AppCompatActivity() {
@@ -67,8 +67,8 @@ class ToolsHubActivity : AppCompatActivity() {
 
         prefs = PreferencesStore.getInstance(this)
         usageTracker = ToolUsageTracker.getInstance(this)
-        colorTextPrimary = ContextCompat.getColor(this, R.color.text_primary)
-        colorTextSecondary = ContextCompat.getColor(this, R.color.text_secondary)
+        colorTextPrimary = ContextCompat.getColor(this, R.color.hub_tab_active_text)
+        colorTextSecondary = ContextCompat.getColor(this, R.color.hub_card_subtitle)
 
         UiUtils.applySystemBarInsets(binding.rootToolsCanvas, includeIme = true) { _, _, _, _ ->
             updateGridSpanFromContainer()
@@ -210,12 +210,14 @@ class ToolsHubActivity : AppCompatActivity() {
     }
 
     private fun setupGrid() {
-        currentSpanCount = computeGridSpanCount(resources.configuration.screenWidthDp.toFloat())
+        val initWidthDp = resources.configuration.screenWidthDp.toFloat()
+        currentSpanCount = computeGridSpanCount(initWidthDp)
         gridLayoutManager = GridLayoutManager(this, currentSpanCount)
         toolAdapter = ToolHubAdapter(
             animationsEnabled = { areSystemAnimationsEnabled() },
             onToolClick = { item -> onToolSelected(item) }
         )
+        toolAdapter.setIconSizePx(UiUtils.dpToPx(this, computeHubIconDp(initWidthDp)))
 
         binding.rvToolsGrid.apply {
             layoutManager = gridLayoutManager
@@ -248,6 +250,7 @@ class ToolsHubActivity : AppCompatActivity() {
             currentSpanCount = targetSpan
             gridLayoutManager.spanCount = targetSpan
         }
+        toolAdapter.setIconSizePx(UiUtils.dpToPx(this, computeHubIconDp(usableWidthDp)))
     }
 
     private fun updateTabUi() {
@@ -331,6 +334,14 @@ class ToolsHubActivity : AppCompatActivity() {
                 usableWidthDp >= 840f -> 4
                 usableWidthDp >= 560f -> 3
                 else -> 2
+            }
+        }
+
+        fun computeHubIconDp(usableWidthDp: Float): Float {
+            return when {
+                usableWidthDp >= 600f -> 24f
+                usableWidthDp < 350f -> 20f
+                else -> 22f
             }
         }
     }

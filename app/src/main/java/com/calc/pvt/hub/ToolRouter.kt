@@ -18,7 +18,7 @@ import com.calc.pvt.tools.TextCounterActivity
 import com.calc.pvt.tools.TipSplitActivity
 
 /**
- * Explicit router dispatching all 12 Daily Tools and 16 Unit Converters while recording
+ * Explicit router dispatching all 14 Daily Tools and 16 Unit Converters while recording
  * launch usage in [ToolUsageTracker].
  */
 object ToolRouter {
@@ -93,7 +93,7 @@ object ToolRouter {
                 context.startActivity(Intent(context, PercentageActivity::class.java))
                 return DispatchResult.Ready(tool, "tool:percentage")
             }
-            "tool_profit_margin" -> {
+            ToolRegistry.TOOL_PROFIT_MARGIN -> {
                 context.startActivity(Intent(context, ProfitMarginActivity::class.java))
                 return DispatchResult.Ready(tool, "tool:profit_margin")
             }
@@ -127,13 +127,15 @@ object ToolRouter {
                 context.startActivity(Intent(context, TextCounterActivity::class.java))
                 return DispatchResult.Ready(tool, "tool:text_counter")
             }
-            "tool_metal_rates" -> {
+            ToolRegistry.TOOL_METAL_RATES -> {
                 context.startActivity(Intent(context, MetalRatesActivity::class.java))
                 return DispatchResult.Ready(tool, "tool:metal_rates")
             }
         }
         val routeKey = when (tool.id) {
             ToolRegistry.TOOL_CURRENCY -> "tool:currency"
+            ToolRegistry.TOOL_METAL_RATES -> "tool:metal_rates"
+            ToolRegistry.TOOL_PROFIT_MARGIN -> "tool:profit_margin"
             ToolRegistry.TOOL_BMI -> "tool:bmi"
             ToolRegistry.TOOL_AGE -> "tool:age"
             ToolRegistry.TOOL_DATE_DIFF -> "tool:date_diff"

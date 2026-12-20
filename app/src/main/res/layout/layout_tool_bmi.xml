@@ -140,14 +140,15 @@
         android:layout_height="46dp"
         android:layout_marginTop="6dp"
         android:background="@drawable/bg_tool_input"
+        android:hint="0"
         android:importantForAutofill="no"
         android:includeFontPadding="false"
         android:inputType="numberDecimal"
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         android:singleLine="true"
-        android:text="68"
         android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_input_hint"
         android:textSize="16sp" />
 
     <!-- Metric Height (cm) -->
@@ -172,14 +173,15 @@
             android:layout_height="46dp"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_tool_input"
+            android:hint="0"
             android:importantForAutofill="no"
             android:includeFontPadding="false"
             android:inputType="numberDecimal"
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
             android:singleLine="true"
-            android:text="172"
             android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_input_hint"
             android:textSize="16sp" />
     </LinearLayout>
 
@@ -213,14 +215,15 @@
                 android:layout_height="46dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_tool_input"
+                android:hint="0"
                 android:importantForAutofill="no"
                 android:includeFontPadding="false"
                 android:inputType="number"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="5"
                 android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_input_hint"
                 android:textSize="16sp" />
         </LinearLayout>
 
@@ -244,14 +247,15 @@
                 android:layout_height="46dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_tool_input"
+                android:hint="0"
                 android:importantForAutofill="no"
                 android:includeFontPadding="false"
                 android:inputType="numberDecimal"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="8"
                 android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_input_hint"
                 android:textSize="16sp" />
         </LinearLayout>
     </LinearLayout>

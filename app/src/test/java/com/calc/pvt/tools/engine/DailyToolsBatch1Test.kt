@@ -285,4 +285,37 @@ class DailyToolsBatch1Test {
         )
         assertTrue(sipHugeRate.maturityValue > BigDecimal.ZERO)
     }
+
+    @Test
+    fun blankAndZeroInputs_neverThrowExceptionsAcrossBatch1Engines() {
+        val gst = GstEngine.calculate(BigDecimal.ZERO, BigDecimal("18"), BigDecimal.ONE)
+        assertBd("0", gst.grandTotal)
+
+        val disc = DiscountEngine.calculate(BigDecimal.ZERO, BigDecimal("20"), BigDecimal.ZERO)
+        assertBd("0", disc.finalPrice)
+
+        val emi = EmiEngine.calculate(BigDecimal.ZERO, BigDecimal.ZERO, 12)
+        assertBd("0", emi.monthlyEmi)
+
+        val sip = SipFdEngine.calculateStepUpSip(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 1)
+        assertBd("0", sip.maturityValue)
+
+        val fd = SipFdEngine.calculateFixedDeposit(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE)
+        assertBd("0", fd.maturityValue)
+
+        val pmStd = ProfitMarginEngine.calculateStandard(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE)
+        assertBd("0", pmStd.profit)
+
+        val pmRev = ProfitMarginEngine.calculateReverse(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE)
+        assertTrue(pmRev is ProfitMarginEngine.ProfitResult.Reverse)
+        assertBd("0", (pmRev as ProfitMarginEngine.ProfitResult.Reverse).requiredUnitSellingPrice)
+
+        for (mode in PercentageEngine.PercentageMode.entries) {
+            val res = PercentageEngine.calculate(mode, BigDecimal.ZERO, BigDecimal.ZERO)
+            assertTrue(
+                res is PercentageEngine.PercentageResult.Success ||
+                    res is PercentageEngine.PercentageResult.Error
+            )
+        }
+    }
 }

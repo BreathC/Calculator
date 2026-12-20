@@ -103,6 +103,17 @@ class FuelCostActivity : BaseDailyToolActivity() {
         if (!::contentBinding.isInitialized) return
         setSplitBar(visible = false)
 
+        if (contentBinding.etFuelDistance.text.isNullOrBlank() ||
+            contentBinding.etFuelEfficiency.text.isNullOrBlank()
+        ) {
+            setHeroResult(label = "Total Trip Cost", valueText = "—")
+            setMetricRow(1, null, null)
+            setMetricRow(2, null, null)
+            setMetricRow(3, null, null)
+            setMetricRow(4, null, null)
+            return
+        }
+
         val distance = parseDecimal(contentBinding.etFuelDistance)
         val efficiency = parseDecimal(contentBinding.etFuelEfficiency)
         val price = parseDecimal(contentBinding.etFuelPrice)

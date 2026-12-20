@@ -116,6 +116,14 @@ class PercentageActivity : BaseDailyToolActivity() {
 
     override fun recalculate() {
         if (!::contentBinding.isInitialized) return
+        if (contentBinding.etPctX.text.isNullOrBlank() || contentBinding.etPctY.text.isNullOrBlank()) {
+            setHeroResult(label = activeMode.label, valueText = "—")
+            setMetricRow(1, null, null)
+            setMetricRow(2, null, null)
+            setMetricRow(3, null, null)
+            setMetricRow(4, null, null)
+            return
+        }
         val x = parseDecimal(contentBinding.etPctX)
         val y = parseDecimal(contentBinding.etPctY)
 

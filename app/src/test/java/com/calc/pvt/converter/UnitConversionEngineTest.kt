@@ -124,6 +124,16 @@ class UnitConversionEngineTest {
     }
 
     @Test
+    fun blankInput_returnsZeroCalmlyAcrossAll16Categories() {
+        for (cat in ConversionCategory.entries) {
+            val pair = UnitConversionEngine.defaultPair(cat)
+            val blank = UnitConversionEngine.convert(cat, "", pair.first, pair.second)
+            assertTrue("Expected Success for blank $cat", blank is ConversionResult.Success)
+            assertEquals("0", (blank as ConversionResult.Success).formattedValue)
+        }
+    }
+
+    @Test
     fun currencyRateRepository_offlineFallbackLiveUpdateAndCancel() {
         val prefs = FakeSharedPreferences()
         val repo = CurrencyRateRepository(prefs, TestRatesCodec)

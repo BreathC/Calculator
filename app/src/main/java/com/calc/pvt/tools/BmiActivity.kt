@@ -71,23 +71,33 @@ class BmiActivity : BaseDailyToolActivity() {
             contentBinding.tvBmiWeightLabel.text = "Weight (lb)"
             contentBinding.metricHeightContainer.visibility = View.GONE
             contentBinding.imperialHeightContainer.visibility = View.VISIBLE
-            if (contentBinding.etBmiWeight.text?.toString() == "68") {
-                contentBinding.etBmiWeight.setText("150")
-            }
         } else {
             styleSegmentedToggle(contentBinding.tabBmiMetric, contentBinding.tabBmiImperial)
             contentBinding.tvBmiWeightLabel.text = "Weight (kg)"
             contentBinding.metricHeightContainer.visibility = View.VISIBLE
             contentBinding.imperialHeightContainer.visibility = View.GONE
-            if (contentBinding.etBmiWeight.text?.toString() == "150") {
-                contentBinding.etBmiWeight.setText("68")
-            }
         }
     }
 
     override fun recalculate() {
         if (!::contentBinding.isInitialized) return
         setSplitBar(visible = false)
+
+        val weightBlank = contentBinding.etBmiWeight.text.isNullOrBlank()
+        val heightBlank = if (isImperial) {
+            contentBinding.etBmiFeet.text.isNullOrBlank() && contentBinding.etBmiInches.text.isNullOrBlank()
+        } else {
+            contentBinding.etBmiHeightCm.text.isNullOrBlank()
+        }
+        if (weightBlank || heightBlank) {
+            contentBinding.bmiSpectrumBar.setBmi(null)
+            setHeroResult("Body Mass Index", "—")
+            setMetricRow(1, null, null)
+            setMetricRow(2, null, null)
+            setMetricRow(3, null, null)
+            setMetricRow(4, null, null)
+            return
+        }
 
         val result = if (isImperial) {
             BmiEngine.calculateImperial(

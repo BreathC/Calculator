@@ -18,14 +18,15 @@
         android:layout_height="46dp"
         android:layout_marginTop="6dp"
         android:background="@drawable/bg_tool_input"
+        android:hint="0"
         android:importantForAutofill="no"
         android:includeFontPadding="false"
         android:inputType="numberDecimal"
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         android:singleLine="true"
-        android:text="1000000"
         android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_input_hint"
         android:textSize="16sp" />
 
     <LinearLayout
@@ -55,14 +56,15 @@
                 android:layout_height="46dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_tool_input"
+                android:hint="e.g. 8.5"
                 android:importantForAutofill="no"
                 android:includeFontPadding="false"
                 android:inputType="numberDecimal"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="8.5"
                 android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_input_hint"
                 android:textSize="16sp" />
         </LinearLayout>
 
@@ -86,14 +88,15 @@
                 android:layout_height="46dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_tool_input"
+                android:hint="e.g. 20"
                 android:importantForAutofill="no"
                 android:includeFontPadding="false"
                 android:inputType="number"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="10"
                 android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_input_hint"
                 android:textSize="16sp" />
         </LinearLayout>
     </LinearLayout>
@@ -166,16 +169,15 @@
         android:layout_height="46dp"
         android:layout_marginTop="8dp"
         android:background="@drawable/bg_tool_input"
-        android:hint="Prepayment amount"
+        android:hint="0"
         android:importantForAutofill="no"
         android:includeFontPadding="false"
         android:inputType="numberDecimal"
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         android:singleLine="true"
-        android:text="0"
         android:textColor="@color/text_primary"
-        android:textColorHint="@color/text_secondary"
+        android:textColorHint="@color/text_input_hint"
         android:textSize="15sp"
         android:visibility="gone" />
 </LinearLayout>

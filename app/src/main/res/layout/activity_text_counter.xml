@@ -91,7 +91,7 @@
                     android:saveEnabled="false"
                     android:scrollbars="vertical"
                     android:textColor="@color/text_primary"
-                    android:textColorHint="@color/text_secondary"
+                    android:textColorHint="@color/text_input_hint"
                     android:textSize="15sp" />
 
                 <!-- Quick Action Buttons Row: Paste / Copy Summary / Clear -->

@@ -1,19 +1,24 @@
 package com.calc.pvt.hub
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.calc.pvt.R
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ItemToolCardBinding
 import com.calc.pvt.ui.NeuDrawable
 
 /**
- * DiffUtil-powered grid adapter rendering crisp #F5F6FA icons on #151619 [NeuDrawable] cards.
+ * DiffUtil-powered grid adapter rendering calm #BCC3D0 icons on #151619 [NeuDrawable] cards
+ * with responsive icon sizing (20dp / 22dp / 24dp).
  */
 class ToolHubAdapter(
     private val animationsEnabled: () -> Boolean,
@@ -21,19 +26,39 @@ class ToolHubAdapter(
 ) : ListAdapter<ToolItem, ToolHubAdapter.ToolViewHolder>(DIFF_CALLBACK) {
 
     private val decelerateInterpolator = DecelerateInterpolator()
+    private var iconSizePx: Int = 0
+    private var softIconTint: ColorStateList? = null
+
+    fun setIconSizePx(sizePx: Int) {
+        if (sizePx > 0 && sizePx != iconSizePx) {
+            iconSizePx = sizePx
+            if (itemCount > 0) {
+                notifyItemRangeChanged(0, itemCount)
+            }
+        }
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ToolViewHolder {
+        val ctx = parent.context
+        if (iconSizePx <= 0) {
+            iconSizePx = UiUtils.dpToPx(ctx, 22f)
+        }
+        val tint = softIconTint ?: ColorStateList.valueOf(
+            ContextCompat.getColor(ctx, R.color.hub_icon_soft)
+        ).also { softIconTint = it }
+
         val binding = ItemToolCardBinding.inflate(
-            LayoutInflater.from(parent.context),
+            LayoutInflater.from(ctx),
             parent,
             false
         )
-        binding.root.background = NeuDrawable.createCardSurface(parent.context, cornerRadiusDp = 16f)
+        binding.root.background = NeuDrawable.createCardSurface(ctx, cornerRadiusDp = 16f)
+        ImageViewCompat.setImageTintList(binding.ivToolIcon, tint)
         return ToolViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: ToolViewHolder, position: Int) {
-        holder.bind(getItem(position))
+        holder.bind(getItem(position), iconSizePx)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -76,8 +101,16 @@ class ToolHubAdapter(
             }
         }
 
-        fun bind(item: ToolItem) {
+        fun bind(item: ToolItem, targetIconPx: Int) {
             boundItem = item
+            if (targetIconPx > 0) {
+                val lp = binding.ivToolIcon.layoutParams
+                if (lp.width != targetIconPx || lp.height != targetIconPx) {
+                    lp.width = targetIconPx
+                    lp.height = targetIconPx
+                    binding.ivToolIcon.layoutParams = lp
+                }
+            }
             binding.ivToolIcon.setImageResource(item.iconRes)
             binding.tvToolTitle.text = item.title
             binding.tvToolSubtitle.text = item.subtitle

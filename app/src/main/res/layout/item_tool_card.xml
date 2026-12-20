@@ -10,16 +10,16 @@
     android:minHeight="104dp"
     android:orientation="vertical"
     android:paddingStart="14dp"
-    android:paddingTop="14dp"
+    android:paddingTop="16dp"
     android:paddingEnd="14dp"
     android:paddingBottom="14dp">
 
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/ivToolIcon"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
         android:scaleType="fitCenter"
-        android:tint="@color/text_primary" />
+        android:tint="@color/hub_icon_soft" />
 
     <androidx.appcompat.widget.AppCompatTextView
         android:id="@+id/tvToolTitle"
@@ -29,7 +29,7 @@
         android:ellipsize="end"
         android:includeFontPadding="false"
         android:maxLines="1"
-        android:textColor="@color/text_primary"
+        android:textColor="@color/hub_card_title"
         android:textSize="15sp"
         android:textStyle="bold" />
 
@@ -41,6 +41,6 @@
         android:ellipsize="end"
         android:includeFontPadding="false"
         android:maxLines="1"
-        android:textColor="@color/text_secondary"
+        android:textColor="@color/hub_card_subtitle"
         android:textSize="12sp" />
 </LinearLayout>

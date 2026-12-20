@@ -244,6 +244,43 @@ class DailyToolsBatch2Test {
         assertTrue(prefs.applyCallCount > 0)
     }
 
+    @Test
+    fun blankAndZeroInputs_neverThrowExceptionsAcrossBatch2Engines() {
+        val metal = MetalRatesEngine.estimateJewelry(
+            weightGrams = BigDecimal.ZERO,
+            purity = MetalRatesEngine.MetalPurity.GOLD_22K,
+            makingChargeValue = BigDecimal.ZERO,
+            makingChargeIsPercent = true,
+            gold24kPerGramInr = MetalRatesEngine.DEFAULT_GOLD_24K_PER_GRAM_INR,
+            silverPerGramInr = MetalRatesEngine.DEFAULT_SILVER_PER_GRAM_INR
+        )
+        assertEquals(0, metal.grandTotal.compareTo(BigDecimal.ZERO))
+
+        val today = LocalDate.of(2026, 12, 20)
+        val sameDayDiff = DateDiffEngine.calculateDateDiff(today, today)
+        assertEquals(0L, sameDayDiff.totalDays)
+        assertTrue(DateDiffEngine.calculateAge(today, today) is DateDiffEngine.AgeResult.Success)
+
+        val bmiZero = BmiEngine.calculateMetric(BigDecimal.ZERO, BigDecimal.ZERO)
+        assertTrue(bmiZero is BmiEngine.BmiResult.Error)
+
+        val tipZero = TipSplitEngine.calculate(
+            billAmount = BigDecimal.ZERO,
+            taxPercent = BigDecimal.ZERO,
+            tipPercent = BigDecimal("10"),
+            peopleCount = 1,
+            roundUpPerPerson = false
+        )
+        assertEquals(0, tipZero.perPersonTotal.compareTo(BigDecimal.ZERO))
+
+        val fuelZero = FuelCostEngine.calculate(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, isRoundTrip = false)
+        assertTrue(fuelZero is FuelCostEngine.FuelResult.Error)
+
+        val textEmpty = TextCounterEngine.analyze("")
+        assertEquals(0, textEmpty.charsWithSpaces)
+        assertEquals(0, textEmpty.words)
+    }
+
     private class FakeSharedPreferences : SharedPreferences {
         private val map = HashMap<String, Any?>()
         var applyCallCount = 0

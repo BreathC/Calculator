@@ -3,12 +3,14 @@ package com.calc.pvt.hub
 import com.calc.pvt.R
 
 /**
- * Authoritative catalog of 12 Daily Tools and 16 Unit Converters (28 tools total).
+ * Authoritative catalog of 14 Daily Tools and 16 Unit Converters (30 tools total).
  */
 object ToolRegistry {
 
-    // 12 Daily Tool IDs
+    // 14 Daily Tool IDs
     const val TOOL_CURRENCY = "tool_currency"
+    const val TOOL_METAL_RATES = "tool_metal_rates"
+    const val TOOL_PROFIT_MARGIN = "tool_profit_margin"
     const val TOOL_BMI = "tool_bmi"
     const val TOOL_AGE = "tool_age"
     const val TOOL_DATE_DIFF = "tool_date_diff"
@@ -41,17 +43,19 @@ object ToolRegistry {
 
     val dailyTools: List<ToolItem> = listOf(
         ToolItem(TOOL_CURRENCY, "Currency", "Live & offline FX rates", ToolCategory.DAILY_TOOL, 0, R.drawable.ic_tool_currency, "fx exchange money dollar rupee euro"),
-        ToolItem(TOOL_BMI, "BMI", "Body mass & health range", ToolCategory.DAILY_TOOL, 1, R.drawable.ic_tool_bmi, "body mass index weight height health"),
-        ToolItem(TOOL_AGE, "Age", "Exact years, months & days", ToolCategory.DAILY_TOOL, 2, R.drawable.ic_tool_age, "birthday dob years months days"),
-        ToolItem(TOOL_DATE_DIFF, "Date Diff", "Days between two dates", ToolCategory.DAILY_TOOL, 3, R.drawable.ic_tool_date_diff, "calendar duration days weeks months"),
-        ToolItem(TOOL_DISCOUNT, "Discount", "Sale price & final savings", ToolCategory.DAILY_TOOL, 4, R.drawable.ic_tool_discount, "sale off price savings coupon"),
-        ToolItem(TOOL_GST, "GST / Tax", "Add or extract tax rates", ToolCategory.DAILY_TOOL, 5, R.drawable.ic_tool_gst, "vat tax invoice gst cgst sgst"),
-        ToolItem(TOOL_EMI, "Loan / EMI", "Monthly payment & interest", ToolCategory.DAILY_TOOL, 6, R.drawable.ic_tool_emi, "loan emi mortgage bank installment"),
-        ToolItem(TOOL_TIP, "Tip Split", "Bill split & tip per person", ToolCategory.DAILY_TOOL, 7, R.drawable.ic_tool_tip, "restaurant bill split gratuity"),
-        ToolItem(TOOL_INTEREST, "Interest", "Simple & compound growth", ToolCategory.DAILY_TOOL, 8, R.drawable.ic_tool_interest, "compound simple savings sip"),
-        ToolItem(TOOL_PERCENTAGE, "Percentage", "Change, ratio & share", ToolCategory.DAILY_TOOL, 9, R.drawable.ic_tool_percentage, "percent ratio increase decrease"),
-        ToolItem(TOOL_FUEL, "Fuel Cost", "Trip distance & mileage", ToolCategory.DAILY_TOOL, 10, R.drawable.ic_tool_fuel, "gas petrol diesel trip cost"),
-        ToolItem(TOOL_TEXT_COUNTER, "Text Counter", "Words, chars & reading time", ToolCategory.DAILY_TOOL, 11, R.drawable.ic_tool_text_counter, "text counter word character unicode reading speaking bytes paragraph line url email")
+        ToolItem(TOOL_METAL_RATES, "Gold & Silver", "Live INR rates & jewelry GST", ToolCategory.DAILY_TOOL, 1, R.drawable.ic_tool_metal_rates, "gold silver bullion 24k 22k 18k jewelry inr metal rates"),
+        ToolItem(TOOL_PROFIT_MARGIN, "Profit & Margin", "Margin, markup, ROI & reverse", ToolCategory.DAILY_TOOL, 2, R.drawable.ic_tool_profit_margin, "profit margin markup roi cost selling price reverse"),
+        ToolItem(TOOL_BMI, "BMI", "Body mass & health range", ToolCategory.DAILY_TOOL, 3, R.drawable.ic_tool_bmi, "body mass index weight height health"),
+        ToolItem(TOOL_AGE, "Age", "Exact years, months & days", ToolCategory.DAILY_TOOL, 4, R.drawable.ic_tool_age, "birthday dob years months days"),
+        ToolItem(TOOL_DATE_DIFF, "Date Diff", "Days between two dates", ToolCategory.DAILY_TOOL, 5, R.drawable.ic_tool_date_diff, "calendar duration days weeks months"),
+        ToolItem(TOOL_DISCOUNT, "Discount", "Sale price & final savings", ToolCategory.DAILY_TOOL, 6, R.drawable.ic_tool_discount, "sale off price savings coupon"),
+        ToolItem(TOOL_GST, "GST / Tax", "Add or extract tax rates", ToolCategory.DAILY_TOOL, 7, R.drawable.ic_tool_gst, "vat tax invoice gst cgst sgst"),
+        ToolItem(TOOL_EMI, "Loan / EMI", "Monthly payment & interest", ToolCategory.DAILY_TOOL, 8, R.drawable.ic_tool_emi, "loan emi mortgage bank installment"),
+        ToolItem(TOOL_TIP, "Tip Split", "Bill split & tip per person", ToolCategory.DAILY_TOOL, 9, R.drawable.ic_tool_tip, "restaurant bill split gratuity"),
+        ToolItem(TOOL_INTEREST, "Interest", "Simple & compound growth", ToolCategory.DAILY_TOOL, 10, R.drawable.ic_tool_interest, "compound simple savings sip"),
+        ToolItem(TOOL_PERCENTAGE, "Percentage", "Change, ratio & share", ToolCategory.DAILY_TOOL, 11, R.drawable.ic_tool_percentage, "percent ratio increase decrease"),
+        ToolItem(TOOL_FUEL, "Fuel Cost", "Trip distance & mileage", ToolCategory.DAILY_TOOL, 12, R.drawable.ic_tool_fuel, "gas petrol diesel trip cost"),
+        ToolItem(TOOL_TEXT_COUNTER, "Text Counter", "Words, chars & reading time", ToolCategory.DAILY_TOOL, 13, R.drawable.ic_tool_text_counter, "text counter word character unicode reading speaking bytes paragraph line url email")
     )
 
     val unitConverters: List<ToolItem> = listOf(

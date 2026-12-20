@@ -1,6 +1,5 @@
 package com.calc.pvt.tools
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -82,7 +81,7 @@ class GstActivity : BaseDailyToolActivity() {
             override fun afterTextChanged(s: android.text.Editable?) {
                 if (!updatingRateFromChip) {
                     val text = s?.toString()?.trim() ?: ""
-                    val newIdx = slabValues.indexOf(text)
+                    val newIdx = if (text.isEmpty()) selectedSlabIndex else slabValues.indexOf(text)
                     if (newIdx != selectedSlabIndex) {
                         selectedSlabIndex = newIdx
                         rebuildSlabChips()
@@ -91,16 +90,6 @@ class GstActivity : BaseDailyToolActivity() {
                 recalculate()
             }
         })
-
-        contentBinding.btnOpenMetalRatesFromGst.setOnClickListener {
-            UiUtils.performHaptic(it)
-            startActivity(Intent(this, MetalRatesActivity::class.java))
-        }
-
-        contentBinding.btnOpenProfitFromGst.setOnClickListener {
-            UiUtils.performHaptic(it)
-            startActivity(Intent(this, ProfitMarginActivity::class.java))
-        }
 
         updateToggleUi()
     }
@@ -113,10 +102,11 @@ class GstActivity : BaseDailyToolActivity() {
         ) { idx ->
             selectedSlabIndex = idx
             updatingRateFromChip = true
-            contentBinding.etGstCustomRate.setText(slabValues[idx])
-            contentBinding.etGstCustomRate.setSelection(slabValues[idx].length)
+            contentBinding.etGstCustomRate.setText("")
+            contentBinding.etGstCustomRate.hint = slabValues[idx]
             updatingRateFromChip = false
             rebuildSlabChips()
+            recalculate()
         }
     }
 
@@ -137,7 +127,12 @@ class GstActivity : BaseDailyToolActivity() {
         if (!::contentBinding.isInitialized) return
         val amount = parseDecimal(contentBinding.etGstAmount)
         val qty = parseDecimal(contentBinding.etGstQty, BigDecimal.ONE)
-        val rate = parseDecimal(contentBinding.etGstCustomRate)
+        val chipRate = if (selectedSlabIndex in slabValues.indices) {
+            BigDecimal(slabValues[selectedSlabIndex])
+        } else {
+            BigDecimal.ZERO
+        }
+        val rate = parseDecimal(contentBinding.etGstCustomRate, chipRate)
 
         val result = GstEngine.calculate(
             unitAmount = amount,

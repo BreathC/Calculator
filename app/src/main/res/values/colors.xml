@@ -11,8 +11,13 @@
     <color name="text_primary">#F5F6FA</color>
     <color name="text_secondary">#A0A4B0</color>
     <color name="text_last_calc">#7E8596</color>
+    <color name="text_input_hint">#59606F</color>
     <color name="memory_text_inactive">#C5CBD8</color>
     <color name="backspace_normal">#D8DDE8</color>
+    <color name="hub_icon_soft">#BCC3D0</color>
+    <color name="hub_tab_active_text">#E8ECF4</color>
+    <color name="hub_card_title">#E6E9F0</color>
+    <color name="hub_card_subtitle">#7B8292</color>
     <color name="danger_crimson">#E5484D</color>
 
     <!-- Soft Dark Neumorphism Rim & Shadow Tokens -->

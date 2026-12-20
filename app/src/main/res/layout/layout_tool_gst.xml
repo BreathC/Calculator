@@ -107,14 +107,15 @@
                 android:layout_height="46dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_tool_input"
+                android:hint="0"
                 android:importantForAutofill="no"
                 android:includeFontPadding="false"
                 android:inputType="numberDecimal"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="1000"
                 android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_input_hint"
                 android:textSize="16sp" />
         </LinearLayout>
 
@@ -138,14 +139,15 @@
                 android:layout_height="46dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_tool_input"
+                android:hint="1"
                 android:importantForAutofill="no"
                 android:includeFontPadding="false"
                 android:inputType="numberDecimal"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="1"
                 android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_input_hint"
                 android:textSize="16sp" />
         </LinearLayout>
     </LinearLayout>
@@ -180,57 +182,14 @@
         android:layout_height="46dp"
         android:layout_marginTop="8dp"
         android:background="@drawable/bg_tool_input"
-        android:hint="Custom GST %"
+        android:hint="18"
         android:importantForAutofill="no"
         android:includeFontPadding="false"
         android:inputType="numberDecimal"
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         android:singleLine="true"
-        android:text="18"
         android:textColor="@color/text_primary"
-        android:textColorHint="@color/text_secondary"
+        android:textColorHint="@color/text_input_hint"
         android:textSize="15sp" />
-
-    <!-- Quick Links to Profit / Margin & Metal Rates -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:gravity="end"
-        android:orientation="horizontal">
-
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/btnOpenMetalRatesFromGst"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_memory_pill"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="Gold &amp; Silver →"
-            android:textColor="@color/accent_equals"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <androidx.appcompat.widget.AppCompatTextView
-            android:id="@+id/btnOpenProfitFromGst"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:background="@drawable/bg_memory_pill"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="Profit &amp; Margin →"
-            android:textColor="@color/accent_equals"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
 </LinearLayout>

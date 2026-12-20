@@ -18,14 +18,15 @@
         android:layout_height="46dp"
         android:layout_marginTop="6dp"
         android:background="@drawable/bg_tool_input"
+        android:hint="0"
         android:importantForAutofill="no"
         android:includeFontPadding="false"
         android:inputType="numberDecimal"
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         android:singleLine="true"
-        android:text="1000"
         android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_input_hint"
         android:textSize="16sp" />
 
     <androidx.appcompat.widget.AppCompatTextView
@@ -78,14 +79,15 @@
                 android:layout_height="46dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_tool_input"
+                android:hint="20"
                 android:importantForAutofill="no"
                 android:includeFontPadding="false"
                 android:inputType="numberDecimal"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="20"
                 android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_input_hint"
                 android:textSize="16sp" />
         </LinearLayout>
 
@@ -116,9 +118,8 @@
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="0"
                 android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary"
+                android:textColorHint="@color/text_input_hint"
                 android:textSize="16sp" />
         </LinearLayout>
     </LinearLayout>

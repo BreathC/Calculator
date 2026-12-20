@@ -49,8 +49,6 @@ class SipFdActivity : BaseDailyToolActivity() {
             UiUtils.performHaptic(it)
             if (isFdMode) {
                 isFdMode = false
-                contentBinding.etSipFdAmount.setText("10000")
-                contentBinding.etSipFdRate.setText("12")
                 updateModeUi()
                 recalculate()
             }
@@ -60,8 +58,6 @@ class SipFdActivity : BaseDailyToolActivity() {
             UiUtils.performHaptic(it)
             if (!isFdMode) {
                 isFdMode = true
-                contentBinding.etSipFdAmount.setText("100000")
-                contentBinding.etSipFdRate.setText("7.25")
                 updateModeUi()
                 recalculate()
             }
@@ -95,12 +91,14 @@ class SipFdActivity : BaseDailyToolActivity() {
             styleSegmentedToggle(contentBinding.tabModeFd, contentBinding.tabModeSip)
             contentBinding.tvSipFdAmountLabel.text = "Deposit Amount"
             contentBinding.tvSipFdRateLabel.text = "Interest Rate (% p.a.)"
+            contentBinding.etSipFdRate.hint = "e.g. 7.25"
             contentBinding.sipStepUpContainer.visibility = View.GONE
             contentBinding.fdCompoundingContainer.visibility = View.VISIBLE
         } else {
             styleSegmentedToggle(contentBinding.tabModeSip, contentBinding.tabModeFd)
             contentBinding.tvSipFdAmountLabel.text = "Monthly Investment"
             contentBinding.tvSipFdRateLabel.text = "Expected Return (% p.a.)"
+            contentBinding.etSipFdRate.hint = "e.g. 12"
             contentBinding.sipStepUpContainer.visibility = View.VISIBLE
             contentBinding.fdCompoundingContainer.visibility = View.GONE
         }
@@ -108,6 +106,17 @@ class SipFdActivity : BaseDailyToolActivity() {
 
     override fun recalculate() {
         if (!::contentBinding.isInitialized) return
+        if (contentBinding.etSipFdAmount.text.isNullOrBlank() ||
+            contentBinding.etSipFdYears.text.isNullOrBlank()
+        ) {
+            setHeroResult(label = "Maturity Value", valueText = "0")
+            setSplitBar(visible = false)
+            setMetricRow(1, null, null)
+            setMetricRow(2, null, null)
+            setMetricRow(3, null, null)
+            setMetricRow(4, null, null)
+            return
+        }
         val amount = parseDecimal(contentBinding.etSipFdAmount)
         val rate = parseDecimal(contentBinding.etSipFdRate)
         val yearsDec = parseDecimal(contentBinding.etSipFdYears, BigDecimal.ONE)

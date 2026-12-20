@@ -87,8 +87,10 @@ class EmiActivity : BaseDailyToolActivity() {
     private fun updateTenureToggleUi() {
         if (isTenureYears) {
             styleSegmentedToggle(contentBinding.tabTenureYears, contentBinding.tabTenureMonths)
+            contentBinding.etEmiTenure.hint = "e.g. 20"
         } else {
             styleSegmentedToggle(contentBinding.tabTenureMonths, contentBinding.tabTenureYears)
+            contentBinding.etEmiTenure.hint = "e.g. 240"
         }
     }
 
@@ -99,6 +101,17 @@ class EmiActivity : BaseDailyToolActivity() {
 
     override fun recalculate() {
         if (!::contentBinding.isInitialized) return
+        if (contentBinding.etEmiPrincipal.text.isNullOrBlank() ||
+            contentBinding.etEmiTenure.text.isNullOrBlank()
+        ) {
+            setHeroResult(label = "Monthly EMI", valueText = "—")
+            setSplitBar(visible = false)
+            setMetricRow(1, null, null)
+            setMetricRow(2, null, null)
+            setMetricRow(3, null, null)
+            setMetricRow(4, null, null)
+            return
+        }
         val principal = parseDecimal(contentBinding.etEmiPrincipal)
         val rate = parseDecimal(contentBinding.etEmiRate)
         val maxRaw = if (isTenureYears) BigDecimal(50) else BigDecimal(600)

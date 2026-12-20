@@ -242,8 +242,7 @@ class UnitConverterActivity : AppCompatActivity() {
         fromUnit = availableUnits.firstOrNull { it.code == savedFrom } ?: defaults.first
         toUnit = availableUnits.firstOrNull { it.code == savedTo } ?: defaults.second
 
-        rawInput = savedInstanceState?.getString(STATE_RAW_INPUT)
-            ?: if (category == ConversionCategory.NUMERAL) "255" else "1"
+        rawInput = savedInstanceState?.getString(STATE_RAW_INPUT) ?: ""
 
         binding.tvCategoryTitle.text = category.title
     }
@@ -319,7 +318,7 @@ class UnitConverterActivity : AppCompatActivity() {
 
         attachTactileFeedback(binding.btnConvAc)
         binding.btnConvAc.setOnClickListener {
-            rawInput = "0"
+            rawInput = ""
             recalculate()
         }
 
@@ -588,14 +587,14 @@ class UnitConverterActivity : AppCompatActivity() {
         if (!isCharacterAllowedForCurrentUnit(ch)) return
 
         if (ch == "00") {
-            rawInput = if (rawInput == "0" || rawInput == "-0") {
-                rawInput
+            rawInput = if (rawInput.isEmpty() || rawInput == "0" || rawInput == "-0") {
+                "0"
             } else {
                 rawInput + "00"
             }
         } else {
             rawInput = when (rawInput) {
-                "0" -> ch
+                "", "0" -> ch
                 "-0" -> "-$ch"
                 else -> rawInput + ch
             }
@@ -615,7 +614,9 @@ class UnitConverterActivity : AppCompatActivity() {
         if (category != ConversionCategory.TEMPERATURE && category != ConversionCategory.NUMERAL) {
             return
         }
-        rawInput = if (rawInput.startsWith("-")) {
+        rawInput = if (rawInput.isEmpty()) {
+            "-"
+        } else if (rawInput.startsWith("-")) {
             rawInput.removePrefix("-")
         } else if (rawInput == "0") {
             "-"
@@ -628,10 +629,10 @@ class UnitConverterActivity : AppCompatActivity() {
     private fun performBackspaceStep(fromRepeat: Boolean) {
         if (fromRepeat) UiUtils.performHaptic(binding.btnConvBackspace)
         rawInput = if (rawInput.length <= 1) {
-            "0"
+            ""
         } else {
             val dropped = rawInput.dropLast(1)
-            if (dropped == "-") "0" else dropped
+            if (dropped == "-") "" else dropped
         }
         recalculate()
     }

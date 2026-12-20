@@ -139,10 +139,11 @@
                         android:layout_height="wrap_content"
                         android:layout_gravity="end"
                         android:gravity="end|center_vertical"
+                        android:hint="@string/key_0"
                         android:includeFontPadding="false"
                         android:singleLine="true"
-                        android:text="@string/key_1"
                         android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_input_hint"
                         android:textSize="32sp" />
                 </HorizontalScrollView>
             </LinearLayout>

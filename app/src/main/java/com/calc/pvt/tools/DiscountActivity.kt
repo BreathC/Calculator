@@ -50,7 +50,7 @@ class DiscountActivity : BaseDailyToolActivity() {
             override fun afterTextChanged(s: Editable?) {
                 if (!updatingFromChip) {
                     val txt = s?.toString()?.trim() ?: ""
-                    val idx = presetDiscounts.indexOf(txt)
+                    val idx = if (txt.isEmpty()) selectedChipIndex else presetDiscounts.indexOf(txt)
                     if (idx != selectedChipIndex) {
                         selectedChipIndex = idx
                         rebuildDiscountChips()
@@ -74,17 +74,23 @@ class DiscountActivity : BaseDailyToolActivity() {
         ) { idx ->
             selectedChipIndex = idx
             updatingFromChip = true
-            contentBinding.etDiscountPct.setText(presetDiscounts[idx])
-            contentBinding.etDiscountPct.setSelection(presetDiscounts[idx].length)
+            contentBinding.etDiscountPct.setText("")
+            contentBinding.etDiscountPct.hint = presetDiscounts[idx]
             updatingFromChip = false
             rebuildDiscountChips()
+            recalculate()
         }
     }
 
     override fun recalculate() {
         if (!::contentBinding.isInitialized) return
         val price = parseDecimal(contentBinding.etOrigPrice)
-        val discPct = parseDecimal(contentBinding.etDiscountPct)
+        val chipPct = if (selectedChipIndex in presetDiscounts.indices) {
+            java.math.BigDecimal(presetDiscounts[selectedChipIndex])
+        } else {
+            java.math.BigDecimal.ZERO
+        }
+        val discPct = parseDecimal(contentBinding.etDiscountPct, chipPct)
         val couponPct = parseDecimal(contentBinding.etCouponPct)
 
         val result = DiscountEngine.calculate(price, discPct, couponPct)
