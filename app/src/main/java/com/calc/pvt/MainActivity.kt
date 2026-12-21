@@ -36,6 +36,7 @@ import com.calc.pvt.engine.EvalResult
 import com.calc.pvt.engine.ExpressionEditor
 import com.calc.pvt.engine.ExpressionInputSanitizer
 import com.calc.pvt.engine.HardwareKeyboardMapper
+import com.calc.pvt.engine.MemoryStateMachine
 import com.calc.pvt.engine.NumberFormatter
 import com.calc.pvt.engine.ResponsiveMetrics
 import com.calc.pvt.engine.ResponsiveMetricsCalculator
@@ -103,6 +104,7 @@ class MainActivity : AppCompatActivity() {
     private var angleMode: AngleMode = AngleMode.DEG
     private var isSignatureShown: Boolean = false
     private var justCommittedResult: Boolean = false
+    private var lastActionWasMemoryRecall: Boolean = false
     private var isWideLandscapeActive: Boolean = false
 
     private var isBackspaceHeld: Boolean = false
@@ -111,6 +113,7 @@ class MainActivity : AppCompatActivity() {
     private var colorTextPrimary: Int = 0
     private var colorTextSecondary: Int = 0
     private var colorMemoryInactive: Int = 0
+    private var colorMemoryDisabled: Int = 0
     private var colorBackspaceNormal: Int = 0
     private var colorAccentEquals: Int = 0
     private var colorDangerCrimson: Int = 0
@@ -183,6 +186,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        prefs.normalizeLegacyMemoryState()
         historyRepository = HistoryRepository.getInstance(this)
         onBackPressedDispatcher.addCallback(this, scientificBackCallback)
 
@@ -200,7 +204,7 @@ class MainActivity : AppCompatActivity() {
         setupScientificKeypadListeners()
         setupResponsiveListeners()
 
-        updateMemoryIndicators()
+        updateMemoryButtonsState()
         renderLastCalculationBanner()
         applyResponsiveWindowMetrics(force = true)
         applyScientificTrayState(animate = false)
@@ -234,7 +238,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
         applyResponsiveWindowMetrics(force = true)
-        updateMemoryIndicators()
+        updateMemoryButtonsState()
         if (historyRepository.size() == 0 && lastCalculationText.isNotEmpty()) {
             lastCalculationText = ""
             lastCalculationResultText = ""
@@ -293,12 +297,14 @@ class MainActivity : AppCompatActivity() {
         outState.putString(STATE_ANGLE_MODE, angleMode.name)
         outState.putBoolean(STATE_SIGNATURE_SHOWN, isSignatureShown)
         outState.putBoolean(STATE_JUST_COMMITTED, justCommittedResult)
+        outState.putBoolean(STATE_LAST_ACTION_WAS_MR, lastActionWasMemoryRecall)
     }
 
     private fun cacheThemeColors() {
         colorTextPrimary = ContextCompat.getColor(this, R.color.text_primary)
         colorTextSecondary = ContextCompat.getColor(this, R.color.text_secondary)
         colorMemoryInactive = ContextCompat.getColor(this, R.color.memory_text_inactive)
+        colorMemoryDisabled = ContextCompat.getColor(this, R.color.memory_text_disabled)
         colorBackspaceNormal = ContextCompat.getColor(this, R.color.backspace_normal)
         colorAccentEquals = ContextCompat.getColor(this, R.color.accent_equals)
         colorDangerCrimson = ContextCompat.getColor(this, R.color.danger_crimson)
@@ -351,6 +357,7 @@ class MainActivity : AppCompatActivity() {
         }
         isSignatureShown = savedInstanceState.getBoolean(STATE_SIGNATURE_SHOWN, false)
         justCommittedResult = savedInstanceState.getBoolean(STATE_JUST_COMMITTED, false)
+        lastActionWasMemoryRecall = savedInstanceState.getBoolean(STATE_LAST_ACTION_WAS_MR, false)
     }
 
     private fun setupResponsiveListeners() {
@@ -430,9 +437,16 @@ class MainActivity : AppCompatActivity() {
         val padBottom = UiUtils.dpToPx(this, metrics.containerPaddingBottomDp)
         binding.mainVerticalLayout.setPadding(padH, 0, padH, padBottom)
 
-        // Top Bar (right-aligned tightly paired Tools & Converters beside 3-dot menu)
+        // Top Bar (top-left "Calculator" title aligned with display basin + right-aligned Tools & 3-dot)
         val topBarH = UiUtils.dpToPx(this, metrics.topBarHeightDp)
         binding.topActionBar.layoutParams = binding.topActionBar.layoutParams.apply { height = topBarH }
+        val dispMarginH = UiUtils.dpToPx(this, metrics.displayMarginHDp)
+        binding.tvAppTitle.includeFontPadding = false
+        binding.tvAppTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.appTitleTextSp)
+        (binding.tvAppTitle.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.marginStart = dispMarginH
+            binding.tvAppTitle.layoutParams = lp
+        }
         val topIconPadV = UiUtils.dpToPx(this, metrics.topBarIconPaddingDp)
         val topTouchW = UiUtils.dpToPx(this, metrics.topBarButtonWidthDp)
         val topGlyphPx = (topBarH - topIconPadV * 2).coerceAtLeast(1)
@@ -453,8 +467,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnOverflowMenu.setPadding(topIconPadH, topIconPadV, topIconPadH, topIconPadV)
 
-        // Display Basin (tightened outer horizontal margin & inner padding)
-        val dispMarginH = UiUtils.dpToPx(this, metrics.displayMarginHDp)
+        // Display Basin (tightened outer horizontal margin & inner padding, top-right Prev anchor)
         binding.displayBasin.minimumHeight = UiUtils.dpToPx(this, metrics.displayMinHeightDp)
         (binding.displayBasin.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.weight = metrics.displayWeight
@@ -573,6 +586,7 @@ class MainActivity : AppCompatActivity() {
         applyWideZeroWidth(metrics, forceUpdate = false)
 
         applyKeyBackgroundsIfNeeded(metrics.basicKeyCornerRadiusDp, metrics.sciKeyCornerRadiusDp)
+        updateMemoryButtonsState()
     }
 
     private fun applyWideZeroWidth(metrics: ResponsiveMetrics, forceUpdate: Boolean) {
@@ -703,10 +717,10 @@ class MainActivity : AppCompatActivity() {
         attachTactileFeedback(binding.btnMr)
         binding.btnMr.setOnClickListener { recallMemory() }
 
-        attachTactileFeedback(binding.btnMPlus)
+        attachTactileFeedback(binding.btnMPlus, performHapticOnDown = false)
         binding.btnMPlus.setOnClickListener { mutateMemory(add = true) }
 
-        attachTactileFeedback(binding.btnMMinus)
+        attachTactileFeedback(binding.btnMMinus, performHapticOnDown = false)
         binding.btnMMinus.setOnClickListener { mutateMemory(add = false) }
 
         attachTactileFeedback(binding.btnCopy)
@@ -963,12 +977,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun attachTactileFeedback(view: View) {
+    private fun attachTactileFeedback(view: View, performHapticOnDown: Boolean = true) {
         view.setOnTouchListener { v, event ->
+            if (!v.isEnabled) return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     animatePressDown(v)
-                    UiUtils.performHaptic(v)
+                    if (performHapticOnDown) {
+                        UiUtils.performHaptic(v)
+                    }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     animatePressRelease(v)
@@ -1017,6 +1034,7 @@ class MainActivity : AppCompatActivity() {
     private fun onDigitPressed(digit: String) {
         rawExpression = ExpressionEditor.appendDigit(rawExpression, digit, justCommittedResult)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1024,6 +1042,7 @@ class MainActivity : AppCompatActivity() {
     private fun onDecimalPressed() {
         rawExpression = ExpressionEditor.appendDecimal(rawExpression, justCommittedResult)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1031,6 +1050,7 @@ class MainActivity : AppCompatActivity() {
     private fun onOperatorPressed(op: String) {
         rawExpression = ExpressionEditor.appendOperator(rawExpression, op)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1038,6 +1058,7 @@ class MainActivity : AppCompatActivity() {
     private fun onPercentPressed() {
         rawExpression = ExpressionEditor.appendPercent(rawExpression)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1045,6 +1066,7 @@ class MainActivity : AppCompatActivity() {
     private fun onPostfixPressed(postfix: String) {
         rawExpression = ExpressionEditor.appendPostfix(rawExpression, postfix)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1052,6 +1074,7 @@ class MainActivity : AppCompatActivity() {
     private fun onPowerYPressed() {
         rawExpression = ExpressionEditor.appendPowerY(rawExpression)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1059,6 +1082,7 @@ class MainActivity : AppCompatActivity() {
     private fun onScientificFunctionPressed(fnToken: String) {
         rawExpression = ExpressionEditor.appendFunction(rawExpression, fnToken, justCommittedResult)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1066,6 +1090,7 @@ class MainActivity : AppCompatActivity() {
     private fun onConstantPressed(constant: String) {
         rawExpression = ExpressionEditor.appendConstant(rawExpression, constant, justCommittedResult)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1073,6 +1098,7 @@ class MainActivity : AppCompatActivity() {
     private fun onOpenParenPressed() {
         rawExpression = ExpressionEditor.appendOpenParen(rawExpression, justCommittedResult)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1080,6 +1106,7 @@ class MainActivity : AppCompatActivity() {
     private fun onCloseParenPressed() {
         rawExpression = ExpressionEditor.appendCloseParen(rawExpression)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1092,6 +1119,7 @@ class MainActivity : AppCompatActivity() {
         lastPreviewRawResult = ""
         previewColorMode = PREVIEW_NORMAL
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = false)
     }
@@ -1106,6 +1134,7 @@ class MainActivity : AppCompatActivity() {
         }
         rawExpression = ExpressionEditor.backspace(rawExpression)
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1117,6 +1146,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onEqualsPressed() {
         if (rawExpression.isEmpty()) return
+        lastActionWasMemoryRecall = false
         mainHandler.removeCallbacks(autoSaveRunnable)
 
         when (val sig = BrandSignatureHelper.checkOnEquals(rawExpression, isCleanInput = !justCommittedResult)) {
@@ -1376,75 +1406,82 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearMemory() {
-        prefs.memoryValue = "0"
-        updateMemoryIndicators()
-        showSnackbar(getString(R.string.msg_memory_cleared))
+        if (!prefs.hasMemoryValue) return
+        if (MemoryStateMachine.applyMemoryClear(prefs)) {
+            lastActionWasMemoryRecall = false
+            updateMemoryButtonsState()
+            showSnackbar(getString(R.string.msg_memory_cleared))
+        }
     }
 
     private fun recallMemory() {
-        val memRaw = prefs.memoryValue
-        val memFormatted = try {
-            val bd = BigDecimal(memRaw).stripTrailingZeros()
-            if (bd.compareTo(BigDecimal.ZERO) == 0) "0" else bd.toPlainString()
-        } catch (_: NumberFormatException) {
-            "0"
-        }.replace('-', '−')
-
-        rawExpression = if (justCommittedResult || rawExpression.isEmpty()) {
-            memFormatted
-        } else {
-            val last = rawExpression.last()
-            if (last == '+' || last == '−' || last == '×' || last == '÷' || last == '^' || last == '(' || last == '|') {
-                rawExpression + memFormatted
-            } else {
-                "$rawExpression×$memFormatted"
+        when (
+            val res = MemoryStateMachine.recallMemory(
+                prefs = prefs,
+                rawExpression = rawExpression,
+                isErrorState = previewColorMode == PREVIEW_ERROR,
+                justCommittedResult = justCommittedResult,
+                lastActionWasMemoryRecall = lastActionWasMemoryRecall
+            )
+        ) {
+            MemoryStateMachine.RecallResult.Ignored -> Unit
+            is MemoryStateMachine.RecallResult.Applied -> {
+                rawExpression = res.newExpression
+                justCommittedResult = res.justCommittedResult
+                lastActionWasMemoryRecall = res.lastActionWasMemoryRecall
+                isSignatureShown = false
+                renderExpressionAndPreview(evaluatePreview = true)
             }
         }
-        justCommittedResult = false
-        isSignatureShown = false
-        renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun mutateMemory(add: Boolean) {
         if (isSignatureShown) return
-        val currentOperand = resolveNumericOperandForMemory() ?: return
-        val currentMem = try {
-            BigDecimal(prefs.memoryValue)
-        } catch (_: NumberFormatException) {
-            BigDecimal.ZERO
+        val operand = MemoryStateMachine.evaluateOperandForMemory(rawExpression, angleMode, isSignatureShown)
+            ?: return
+        val updated = if (add) {
+            MemoryStateMachine.applyMemoryAdd(prefs, operand)
+        } else {
+            MemoryStateMachine.applyMemorySubtract(prefs, operand)
         }
-        val updated = if (add) currentMem.add(currentOperand) else currentMem.subtract(currentOperand)
-        val clean = updated.stripTrailingZeros()
-        prefs.memoryValue = if (clean.compareTo(BigDecimal.ZERO) == 0) "0" else clean.toPlainString()
-        updateMemoryIndicators()
-    }
-
-    private fun resolveNumericOperandForMemory(): BigDecimal? {
-        if (rawExpression.isEmpty()) return BigDecimal.ZERO
-        return when (val eval = CalculatorEngine.evaluate(rawExpression, angleMode, isLivePreview = true)) {
-            is EvalResult.Success -> eval.value
-            EvalResult.Empty -> BigDecimal.ZERO
-            is EvalResult.Error -> {
-                showSnackbar(eval.message)
-                null
-            }
+        if (updated) {
+            UiUtils.performHaptic(if (add) binding.btnMPlus else binding.btnMMinus)
+            updateMemoryButtonsState()
         }
     }
 
-    private fun updateMemoryIndicators() {
-        val hasMemory = try {
-            BigDecimal(prefs.memoryValue).compareTo(BigDecimal.ZERO) != 0
-        } catch (_: NumberFormatException) {
-            false
+    private fun updateMemoryButtonsState() {
+        val hasMemory = prefs.hasMemoryValue
+        val pillBg = if (hasMemory) R.drawable.bg_memory_pill_active else R.drawable.bg_memory_pill
+        val textColor = if (hasMemory) colorAccentEquals else colorMemoryDisabled
+        val alphaVal = if (hasMemory) 1.0f else 0.35f
+
+        listOf(binding.btnMc, binding.btnMr).forEach { btn ->
+            btn.isEnabled = hasMemory
+            btn.isClickable = hasMemory
+            btn.isFocusable = hasMemory
+            btn.alpha = alphaVal
+            btn.setBackgroundResource(pillBg)
+            btn.setTextColor(textColor)
         }
 
-        val activeBg = R.drawable.bg_memory_pill_active
-        val inactiveBg = R.drawable.bg_memory_pill
-        binding.btnMr.setBackgroundResource(if (hasMemory) activeBg else inactiveBg)
-        binding.btnMc.setBackgroundResource(if (hasMemory) activeBg else inactiveBg)
-        binding.btnMr.setTextColor(if (hasMemory) colorAccentEquals else colorMemoryInactive)
-        binding.btnMc.setTextColor(if (hasMemory) colorAccentEquals else colorMemoryInactive)
+        binding.btnMc.contentDescription = getString(
+            if (hasMemory) R.string.cd_mc_active else R.string.cd_mc_disabled
+        )
+        binding.btnMr.contentDescription = getString(
+            if (hasMemory) R.string.cd_mr_active else R.string.cd_mr_disabled
+        )
+
+        binding.btnMPlus.isEnabled = true
+        binding.btnMPlus.isClickable = true
+        binding.btnMPlus.isFocusable = true
+        binding.btnMPlus.alpha = 1.0f
         binding.btnMPlus.setTextColor(colorMemoryInactive)
+
+        binding.btnMMinus.isEnabled = true
+        binding.btnMMinus.isClickable = true
+        binding.btnMMinus.isFocusable = true
+        binding.btnMMinus.alpha = 1.0f
         binding.btnMMinus.setTextColor(colorMemoryInactive)
     }
 
@@ -1489,6 +1526,7 @@ class MainActivity : AppCompatActivity() {
 
         rawExpression = sanitized
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
         showSnackbar(getString(R.string.msg_pasted))
@@ -1508,6 +1546,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
@@ -1561,6 +1600,7 @@ class MainActivity : AppCompatActivity() {
 
         rawExpression = expr
         justCommittedResult = false
+        lastActionWasMemoryRecall = false
         isSignatureShown = false
         if (!isWideLandscapeActive) {
             isScientificMode = sciMode
@@ -1626,6 +1666,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     rawExpression = sanitized
                     justCommittedResult = false
+                    lastActionWasMemoryRecall = false
                     isSignatureShown = false
                     UiUtils.performConfirmHaptic(view)
                     renderExpressionAndPreview(evaluatePreview = true)
@@ -1772,6 +1813,7 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_ANGLE_MODE = "state_angle_mode"
         private const val STATE_SIGNATURE_SHOWN = "state_signature_shown"
         private const val STATE_JUST_COMMITTED = "state_just_committed"
+        private const val STATE_LAST_ACTION_WAS_MR = "state_last_action_was_mr"
 
         const val ACTION_SHORTCUT_SCIENTIFIC = "com.calc.pvt.ACTION_SHORTCUT_SCIENTIFIC"
         const val ACTION_SHORTCUT_CONVERTER = "com.calc.pvt.ACTION_SHORTCUT_CONVERTER"

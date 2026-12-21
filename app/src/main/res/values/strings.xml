@@ -13,6 +13,10 @@
     <string name="mem_recall">MR</string>
     <string name="mem_add">M+</string>
     <string name="mem_sub">M-</string>
+    <string name="cd_mc_active">Memory Clear</string>
+    <string name="cd_mc_disabled">Memory Clear, disabled, memory is empty</string>
+    <string name="cd_mr_active">Memory Recall</string>
+    <string name="cd_mr_disabled">Memory Recall, disabled, memory is empty</string>
 
     <!-- Basic Keypad -->
     <string name="key_ac">AC</string>

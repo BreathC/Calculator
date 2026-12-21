@@ -139,7 +139,7 @@ class ResponsiveMetricsCalculatorTest {
         val t3 = ResponsiveMetricsCalculator.calculate(412f, 380f, isScientificExpanded = false)
         val t4 = ResponsiveMetricsCalculator.calculate(300f, 290f, isScientificExpanded = false)
 
-        assertTrue(t1.displayMarginHDp <= 4f && t1.displayPadHDp <= 12f)
+        assertTrue(t1.displayMarginHDp <= 4f && t1.displayPadHDp in 11f..16f)
         assertTrue(t1.memoryPillHeightDp in 30f..32f)
 
         // Master 1: Refined Backspace (44x34dp Tier 1) & Copy (40x34dp Tier 1) scaling smoothly across Tiers 1-4
@@ -164,6 +164,13 @@ class ResponsiveMetricsCalculatorTest {
         assertEquals(9.5f, t4.lastCalcTextSp, 0.001f)
         val t1LargeFont = ResponsiveMetricsCalculator.calculate(412f, 820f, isScientificExpanded = false, systemFontScale = 1.3f)
         assertEquals(12.5f * 1.15f, t1LargeFont.lastCalcTextSp * 1.3f, 0.01f)
+
+        // Final Master Polish 1: "Calculator" header title scales across all 4 tiers + fontScale clamp
+        assertEquals(20f, t1.appTitleTextSp, 0.001f)
+        assertEquals(18f, t2.appTitleTextSp, 0.001f)
+        assertEquals(16.5f, t3.appTitleTextSp, 0.001f)
+        assertEquals(15f, t4.appTitleTextSp, 0.001f)
+        assertEquals(20f * 1.15f, t1LargeFont.appTitleTextSp * 1.3f, 0.01f)
 
         // Stepped expression reduction steps down cleanly for 18+ digit expressions
         val shortSp = ResponsiveMetricsCalculator.computeSteppedExpressionTextSp(5, t1)

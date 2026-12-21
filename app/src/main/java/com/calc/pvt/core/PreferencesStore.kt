@@ -49,6 +49,23 @@ class PreferencesStore internal constructor(private val prefs: SharedPreferences
         get() = prefs.getString(KEY_MEMORY_VALUE, "0") ?: "0"
         set(value) = prefs.edit().putString(KEY_MEMORY_VALUE, value).apply()
 
+    var hasMemoryValue: Boolean
+        get() = prefs.getBoolean(KEY_HAS_MEMORY_VALUE, false)
+        set(value) = prefs.edit().putBoolean(KEY_HAS_MEMORY_VALUE, value).apply()
+
+    /**
+     * Upgrade/migration guard: if `KEY_HAS_MEMORY_VALUE` is absent on launch, reset legacy
+     * memory value to `"0"` and `hasMemoryValue = false` so MC/MR start cleanly disabled.
+     */
+    fun normalizeLegacyMemoryState() {
+        if (!prefs.contains(KEY_HAS_MEMORY_VALUE)) {
+            prefs.edit()
+                .putBoolean(KEY_HAS_MEMORY_VALUE, false)
+                .putString(KEY_MEMORY_VALUE, "0")
+                .apply()
+        }
+    }
+
     var lastCalcResult: String
         get() = prefs.getString(KEY_LAST_CALC_RESULT, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_CALC_RESULT, value).apply()
@@ -63,6 +80,7 @@ class PreferencesStore internal constructor(private val prefs: SharedPreferences
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_FLOATING_OPACITY = "floating_opacity"
         const val KEY_MEMORY_VALUE = "memory_value"
+        const val KEY_HAS_MEMORY_VALUE = "has_memory_value"
         const val KEY_LAST_CALC_RESULT = "last_calc_result"
 
         const val ANGLE_DEG = "DEG"
