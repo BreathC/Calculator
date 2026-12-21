@@ -1,6 +1,8 @@
 package com.calc.pvt.tools
 
+import android.graphics.Typeface
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -8,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.appcompat.widget.AppCompatTextView
+import com.calc.pvt.R
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.LayoutToolPriceCompareBinding
 import com.calc.pvt.tools.engine.PriceCompareEngine
@@ -15,12 +18,11 @@ import com.calc.pvt.tools.engine.PriceCompareEngine.CompareResult
 import com.calc.pvt.tools.engine.PriceCompareEngine.CompareUnit
 import com.calc.pvt.tools.engine.PriceCompareEngine.ItemInput
 import com.calc.pvt.tools.engine.PriceCompareEngine.UnitFamily
-import com.calc.pvt.ui.NeuDrawable
 import java.math.BigDecimal
 
 /**
  * Daily Tool #14: Cross-unit Price Compare calculator for Weight, Volume, Count, and Length
- * across 2 or 3 package options with zero pre-filled default numbers.
+ * across 2 or 3 package options with unified mini segmented unit selectors and zero pre-filled defaults.
  */
 class PriceCompareActivity : BaseDailyToolActivity() {
 
@@ -33,6 +35,7 @@ class PriceCompareActivity : BaseDailyToolActivity() {
     private var isItemCEnabled = false
 
     private var latestSummaryCopy: String = ""
+    private val segmentTypeface: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
     override fun getToolTitle(): String = "Price Compare"
 
@@ -125,63 +128,66 @@ class PriceCompareActivity : BaseDailyToolActivity() {
 
     private fun rebuildAllUnitPickers() {
         val units = selectedFamily.units()
-        populateInlineUnitRow(contentBinding.unitRowA, units, unitA) { chosen ->
+        populateSegmentedUnits(contentBinding.unitRowA, units, unitA) { chosen ->
             unitA = chosen
             rebuildAllUnitPickers()
             recalculate()
         }
-        populateInlineUnitRow(contentBinding.unitRowB, units, unitB) { chosen ->
+        populateSegmentedUnits(contentBinding.unitRowB, units, unitB) { chosen ->
             unitB = chosen
             rebuildAllUnitPickers()
             recalculate()
         }
-        populateInlineUnitRow(contentBinding.unitRowC, units, unitC) { chosen ->
+        populateSegmentedUnits(contentBinding.unitRowC, units, unitC) { chosen ->
             unitC = chosen
             rebuildAllUnitPickers()
             recalculate()
         }
     }
 
-    private fun populateInlineUnitRow(
+    private fun populateSegmentedUnits(
         container: LinearLayout,
         units: List<CompareUnit>,
         selected: CompareUnit,
         onSelect: (CompareUnit) -> Unit
     ) {
         container.removeAllViews()
-        val heightPx = UiUtils.dpToPx(this, 28f)
-        val padH = UiUtils.dpToPx(this, 10f)
-        val gapPx = UiUtils.dpToPx(this, 5f)
+        val isCompactThree = units.size >= 3
+        val heightPx = UiUtils.dpToPx(this, 29f)
+        val minW = UiUtils.dpToPx(this, if (isCompactThree) 34f else 38f)
+        val padH = UiUtils.dpToPx(this, if (isCompactThree) 8f else 10f)
 
-        units.forEachIndexed { idx, unit ->
+        units.forEach { unit ->
             val isSelected = unit == selected
-            val chip = AppCompatTextView(this).apply {
+            val segment = AppCompatTextView(this).apply {
                 text = unit.shortLabel
-                textSize = 11.5f
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = segmentTypeface
                 includeFontPadding = false
-                gravity = Gravity.CENTER
+                isSingleLine = true
                 maxLines = 1
+                gravity = Gravity.CENTER
+                minWidth = minW
                 isClickable = true
                 isFocusable = true
                 setPadding(padH, 0, padH, 0)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     heightPx
-                ).apply {
-                    if (idx < units.lastIndex) marginEnd = gapPx
-                }
-                background = if (isSelected) {
-                    NeuDrawable.createOperatorKey(this@PriceCompareActivity, cornerRadiusDp = 9f)
-                } else {
-                    NeuDrawable.createFunctionKey(this@PriceCompareActivity, cornerRadiusDp = 9f)
-                }
-                setTextColor(if (isSelected) colorTextPrimary else colorTextSecondary)
+                )
+                setBackgroundResource(
+                    if (isSelected) R.drawable.bg_unit_segment_active
+                    else R.drawable.bg_unit_segment_inactive
+                )
+                setTextColor(if (isSelected) colorTextPrimary else colorSegmentInactive)
                 setOnClickListener {
-                    UiUtils.performHaptic(this)
-                    onSelect(unit)
+                    if (!isSelected) {
+                        UiUtils.performHaptic(this)
+                        onSelect(unit)
+                    }
                 }
             }
-            container.addView(chip)
+            container.addView(segment)
         }
     }
 
@@ -227,17 +233,17 @@ class PriceCompareActivity : BaseDailyToolActivity() {
             is CompareResult.Incomplete -> {
                 latestSummaryCopy = ""
                 setHeroResult(
-                    label = "Best Value",
+                    label = "Enter prices",
                     valueText = "—",
-                    badgeText = "Enter prices to compare"
+                    badgeText = null
                 )
                 for (rowIdx in 1..4) {
                     val eval = result.validItems.getOrNull(rowIdx - 1)
                     if (eval != null) {
                         setMetricRow(
-                            rowIdx,
-                            eval.label,
-                            "${formatNumber(eval.pricePerDisplayUnit, 4)} / ${result.displayUnitLabel}",
+                            index = rowIdx,
+                            label = eval.label,
+                            value = "${formatNumber(eval.pricePerDisplayUnit, 4)} / ${result.displayUnitLabel}",
                             highlight = false
                         )
                     } else {
@@ -246,64 +252,75 @@ class PriceCompareActivity : BaseDailyToolActivity() {
                 }
             }
             is CompareResult.Compared -> {
+                val savePct = formatNumber(result.savingsPercent, 2)
+                val savePerUnit = formatNumber(result.savingsPerDisplayUnit, 4)
+
                 if (result.isEqualValue) {
                     setHeroResult(
-                        label = "All items offer equal value",
+                        label = "Comparison Result",
                         valueText = "Equal Value",
                         badgeText = "Equal Value"
                     )
-                    latestSummaryCopy = buildSummaryText(result, headline = "Equal Value")
+                    latestSummaryCopy = buildSummaryText(result, headline = "Equal Value", savePerUnit = null)
                 } else {
-                    val savePct = formatNumber(result.savingsPercent, 2)
-                    val savePerUnit = formatNumber(result.savingsPerDisplayUnit, 4)
                     val headline = "Save $savePct%"
                     setHeroResult(
-                        label = "${result.winnerLabel} wins • Save $savePerUnit / ${result.displayUnitLabel}",
+                        label = "${result.winnerLabel} wins",
                         valueText = headline,
                         badgeText = "Best Value • ${result.winnerLabel}"
                     )
                     latestSummaryCopy = buildSummaryText(
                         result,
-                        headline = "${result.winnerLabel} wins ($headline)"
+                        headline = "${result.winnerLabel} wins ($headline)",
+                        savePerUnit = savePerUnit
                     )
                 }
 
-                for (i in 0 until 3) {
-                    val item = result.evaluatedItems.getOrNull(i)
-                    if (item != null) {
-                        val unitRateStr = "${formatNumber(item.pricePerDisplayUnit, 4)} / ${result.displayUnitLabel}"
-                        setMetricRow(
-                            index = i + 1,
-                            label = if (item.isCheapest) "${item.label} (Best)" else item.label,
-                            value = unitRateStr,
-                            highlight = item.isCheapest
-                        )
-                    } else {
-                        setMetricRow(i + 1, null, null)
-                    }
+                // Clear all 4 metric rows cleanly, then populate active item rows + dedicated Savings row
+                for (rowIdx in 1..4) {
+                    setMetricRow(rowIdx, null, null)
                 }
 
-                if (result.evaluatedItems.size >= 3 &&
-                    !result.isEqualValue &&
-                    result.savingsVsHighestPercent > result.savingsPercent
-                ) {
+                result.evaluatedItems.forEachIndexed { idx, item ->
+                    val unitRateStr = "${formatNumber(item.pricePerDisplayUnit, 4)} / ${result.displayUnitLabel}"
                     setMetricRow(
-                        4,
-                        "Savings vs Highest",
-                        "${formatNumber(result.savingsVsHighestPercent, 2)}% (${formatNumber(result.savingsVsHighestPerDisplayUnit, 4)}/${result.displayUnitLabel})"
+                        index = idx + 1,
+                        label = if (item.isCheapest) "${item.label} (Best)" else item.label,
+                        value = unitRateStr,
+                        highlight = item.isCheapest
                     )
-                } else {
-                    setMetricRow(4, null, null)
                 }
+
+                val savingsRowIndex = (result.evaluatedItems.size + 1).coerceAtMost(4)
+                val savingsText = if (result.isEqualValue) {
+                    "0 / ${result.displayUnitLabel}"
+                } else {
+                    "$savePerUnit / ${result.displayUnitLabel}"
+                }
+                setMetricRow(
+                    index = savingsRowIndex,
+                    label = "Savings",
+                    value = savingsText,
+                    highlight = true,
+                    mutedLabel = true
+                )
             }
         }
     }
 
-    private fun buildSummaryText(result: CompareResult.Compared, headline: String): String {
+    private fun buildSummaryText(
+        result: CompareResult.Compared,
+        headline: String,
+        savePerUnit: String?
+    ): String {
         val breakdown = result.evaluatedItems.joinToString(" | ") { item ->
             "${item.label}: ${formatNumber(item.pricePerDisplayUnit, 4)}/${result.displayUnitLabel}"
         }
-        return "$headline • $breakdown"
+        return if (savePerUnit != null) {
+            "$headline • Save $savePerUnit/${result.displayUnitLabel} • $breakdown"
+        } else {
+            "$headline • $breakdown"
+        }
     }
 
     private fun parsePositiveOrNull(editText: EditText): BigDecimal? {

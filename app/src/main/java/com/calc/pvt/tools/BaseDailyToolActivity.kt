@@ -50,6 +50,7 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
     private var heroCopyValue: String = ""
     protected var colorTextPrimary: Int = 0
     protected var colorTextSecondary: Int = 0
+    protected var colorSegmentInactive: Int = 0
     protected var colorAccentEquals: Int = 0
     protected var colorDangerCrimson: Int = 0
 
@@ -80,6 +81,7 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
         prefs = PreferencesStore.getInstance(this)
         colorTextPrimary = ContextCompat.getColor(this, R.color.text_primary)
         colorTextSecondary = ContextCompat.getColor(this, R.color.text_secondary)
+        colorSegmentInactive = ContextCompat.getColor(this, R.color.segment_inactive_text)
         colorAccentEquals = ContextCompat.getColor(this, R.color.accent_equals)
         colorDangerCrimson = ContextCompat.getColor(this, R.color.danger_crimson)
 
@@ -158,7 +160,8 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
         index: Int,
         label: String?,
         value: String?,
-        highlight: Boolean = false
+        highlight: Boolean = false,
+        mutedLabel: Boolean = false
     ) {
         val row: View
         val tvLabel: AppCompatTextView
@@ -192,7 +195,13 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
             row.visibility = View.VISIBLE
             tvLabel.text = label
             tvValue.text = value
-            tvLabel.setTextColor(if (highlight) colorAccentEquals else colorTextSecondary)
+            tvLabel.setTextColor(
+                when {
+                    mutedLabel -> colorSegmentInactive
+                    highlight -> colorAccentEquals
+                    else -> colorTextSecondary
+                }
+            )
             tvValue.setTextColor(if (highlight) colorAccentEquals else colorTextPrimary)
         }
     }

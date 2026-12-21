@@ -60,7 +60,10 @@
                 android:id="@+id/unitRowA"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal" />
+                android:background="@drawable/bg_unit_segment_track"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="2dp" />
         </LinearLayout>
 
         <LinearLayout
@@ -165,7 +168,10 @@
                 android:id="@+id/unitRowB"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal" />
+                android:background="@drawable/bg_unit_segment_track"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="2dp" />
         </LinearLayout>
 
         <LinearLayout
@@ -272,7 +278,10 @@
                 android:id="@+id/unitRowC"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal" />
+                android:background="@drawable/bg_unit_segment_track"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="2dp" />
         </LinearLayout>
 
         <LinearLayout

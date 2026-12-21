@@ -138,4 +138,26 @@ class PriceCompareEngineTest {
         assertEquals("Item B", hugeRes.winnerLabel)
         assertTrue(hugeRes.savingsPercent > BigDecimal.ZERO)
     }
+
+    @Test
+    fun compactUnitLabels_matchAll4CategoriesAndCrossUnitSavings() {
+        assertEquals(listOf("g", "kg"), UnitFamily.WEIGHT.units().map { it.shortLabel })
+        assertEquals(listOf("mL", "L"), UnitFamily.VOLUME.units().map { it.shortLabel })
+        assertEquals(listOf("pcs", "doz"), UnitFamily.COUNT.units().map { it.shortLabel })
+        assertEquals(listOf("cm", "m", "ft"), UnitFamily.LENGTH.units().map { it.shortLabel })
+
+        // Verify 3g @ 100 vs 5kg @ 650 -> Item A: 3333.33/100g, Item B: 13/100g, Save 99.61%, Savings 3320.33/100g
+        val res = PriceCompareEngine.compare(
+            family = UnitFamily.WEIGHT,
+            itemA = ItemInput("A", "Item A", BigDecimal("100"), BigDecimal("3"), CompareUnit.GRAM),
+            itemB = ItemInput("B", "Item B", BigDecimal("650"), BigDecimal("5"), CompareUnit.KILOGRAM)
+        ) as CompareResult.Compared
+
+        assertEquals("Item B", res.winnerLabel)
+        assertEquals("100g", res.displayUnitLabel)
+        assertEquals(0, res.evaluatedItems[0].pricePerDisplayUnit.compareTo(BigDecimal("3333.33")))
+        assertEquals(0, res.evaluatedItems[1].pricePerDisplayUnit.compareTo(BigDecimal("13")))
+        assertEquals(0, res.savingsPercent.compareTo(BigDecimal("99.61")))
+        assertEquals(0, res.savingsPerDisplayUnit.compareTo(BigDecimal("3320.33")))
+    }
 }

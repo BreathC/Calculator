@@ -41,7 +41,7 @@ object PriceCompareEngine {
         LITER(UnitFamily.VOLUME, "L", BigDecimal("1000")),
 
         PIECE(UnitFamily.COUNT, "pcs", BigDecimal.ONE),
-        DOZEN(UnitFamily.COUNT, "dozen", BigDecimal("12")),
+        DOZEN(UnitFamily.COUNT, "doz", BigDecimal("12")),
 
         CENTIMETER(UnitFamily.LENGTH, "cm", BigDecimal("0.01")),
         METER(UnitFamily.LENGTH, "m", BigDecimal.ONE),

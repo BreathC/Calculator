@@ -14,6 +14,7 @@
     <color name="text_input_hint">#59606F</color>
     <color name="memory_text_inactive">#C5CBD8</color>
     <color name="memory_text_disabled">#6E7485</color>
+    <color name="segment_inactive_text">#8A92A4</color>
     <color name="backspace_normal">#D8DDE8</color>
     <color name="header_icon_soft">#DCE0EA</color>
     <color name="overflow_icon_soft">#D8DCE6</color>
