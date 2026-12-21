@@ -430,26 +430,28 @@ class MainActivity : AppCompatActivity() {
         val padBottom = UiUtils.dpToPx(this, metrics.containerPaddingBottomDp)
         binding.mainVerticalLayout.setPadding(padH, 0, padH, padBottom)
 
-        // Top Bar (right-aligned Tools & Converters beside 3-dot menu)
+        // Top Bar (right-aligned tightly paired Tools & Converters beside 3-dot menu)
         val topBarH = UiUtils.dpToPx(this, metrics.topBarHeightDp)
         binding.topActionBar.layoutParams = binding.topActionBar.layoutParams.apply { height = topBarH }
-        val topIconPad = UiUtils.dpToPx(this, metrics.topBarIconPaddingDp)
-        val topTouchW = UiUtils.dpToPx(this, metrics.topBarHeightDp.coerceAtLeast(40f))
-        val topIconGap = UiUtils.dpToPx(this, 8f)
+        val topIconPadV = UiUtils.dpToPx(this, metrics.topBarIconPaddingDp)
+        val topTouchW = UiUtils.dpToPx(this, metrics.topBarButtonWidthDp)
+        val topGlyphPx = (topBarH - topIconPadV * 2).coerceAtLeast(1)
+        val topIconPadH = ((topTouchW - topGlyphPx) / 2).coerceAtLeast(1)
+        val topIconGap = UiUtils.dpToPx(this, metrics.topBarButtonGapDp)
         (binding.btnToolsHub.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.width = topTouchW
             lp.height = topBarH
             lp.marginEnd = topIconGap
             binding.btnToolsHub.layoutParams = lp
         }
-        binding.btnToolsHub.setPadding(topIconPad, topIconPad, topIconPad, topIconPad)
+        binding.btnToolsHub.setPadding(topIconPadH, topIconPadV, topIconPadH, topIconPadV)
         (binding.btnOverflowMenu.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.width = topTouchW
             lp.height = topBarH
             lp.marginEnd = 0
             binding.btnOverflowMenu.layoutParams = lp
         }
-        binding.btnOverflowMenu.setPadding(topIconPad, topIconPad, topIconPad, topIconPad)
+        binding.btnOverflowMenu.setPadding(topIconPadH, topIconPadV, topIconPadH, topIconPadV)
 
         // Display Basin (tightened outer horizontal margin & inner padding)
         val dispMarginH = UiUtils.dpToPx(this, metrics.displayMarginHDp)
