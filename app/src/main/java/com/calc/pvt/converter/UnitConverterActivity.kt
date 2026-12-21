@@ -73,7 +73,9 @@ class UnitConverterActivity : AppCompatActivity() {
 
     private var lastMeasuredWidthPx = -1
     private var lastMeasuredHeightPx = -1
+    private var lastAppliedUsableWidthPx = -1
     private var lastAppliedUsableHeightPx = -1
+    private var lastAppliedFontScaleBits = -1
     private var lastAppliedHexVisible: Boolean? = null
     private var lastAppliedCornerDp = -1f
 
@@ -388,6 +390,11 @@ class UnitConverterActivity : AppCompatActivity() {
         val root = binding.rootConverterCanvas
         val density = resources.displayMetrics.density.coerceAtLeast(1f)
         val systemFontScale = resources.configuration.fontScale
+        val usableWidthPx = if (root.width > 0) {
+            (root.width - root.paddingLeft - root.paddingRight).coerceAtLeast(1)
+        } else {
+            (resources.configuration.screenWidthDp * density).toInt().coerceAtLeast(1)
+        }
         val usableHeightPx = if (root.height > 0) {
             (root.height - root.paddingTop - root.paddingBottom).coerceAtLeast(1)
         } else {
@@ -395,13 +402,18 @@ class UnitConverterActivity : AppCompatActivity() {
         }
 
         val showHexRow = category == ConversionCategory.NUMERAL && fromUnit.code == "HEX"
+        val fontBits = systemFontScale.toBits()
         if (!force &&
+            abs(usableWidthPx - lastAppliedUsableWidthPx) < 4 &&
             abs(usableHeightPx - lastAppliedUsableHeightPx) < 4 &&
+            lastAppliedFontScaleBits == fontBits &&
             lastAppliedHexVisible == showHexRow
         ) {
             return
         }
+        lastAppliedUsableWidthPx = usableWidthPx
         lastAppliedUsableHeightPx = usableHeightPx
+        lastAppliedFontScaleBits = fontBits
         lastAppliedHexVisible = showHexRow
 
         val usableHeightDp = usableHeightPx / density
@@ -411,6 +423,7 @@ class UnitConverterActivity : AppCompatActivity() {
 
         val topBarDp: Float
         val cardPadVDp: Float
+        val pickerHeightDp: Float
         val valueSp: Float
         val swapRowDp: Float
         val hexRowDp: Float
@@ -424,6 +437,7 @@ class UnitConverterActivity : AppCompatActivity() {
             usableHeightDp >= 600f -> {
                 topBarDp = 44f
                 cardPadVDp = 12f
+                pickerHeightDp = 34f
                 valueSp = 32f * fontRatio
                 swapRowDp = 42f
                 hexRowDp = 42f
@@ -436,10 +450,11 @@ class UnitConverterActivity : AppCompatActivity() {
             usableHeightDp >= 420f -> {
                 topBarDp = 36f
                 cardPadVDp = 8f
+                pickerHeightDp = 30f
                 valueSp = 25f * fontRatio
                 swapRowDp = 36f
-                hexRowDp = 35f
-                keypadRowDp = 46f
+                hexRowDp = 34f
+                keypadRowDp = if (showHexRow) 40f else 46f
                 keyMarginDp = 2.5f
                 keyNumberSp = 19f * fontRatio
                 keyFuncSp = 15f * fontRatio
@@ -448,10 +463,11 @@ class UnitConverterActivity : AppCompatActivity() {
             usableHeightDp >= 300f -> {
                 topBarDp = 32f
                 cardPadVDp = 6f
+                pickerHeightDp = 28f
                 valueSp = 20f * fontRatio
                 swapRowDp = 30f
-                hexRowDp = 29f
-                keypadRowDp = 35f
+                hexRowDp = 28f
+                keypadRowDp = if (showHexRow) 31f else 35f
                 keyMarginDp = 2f
                 keyNumberSp = 16f * fontRatio
                 keyFuncSp = 13f * fontRatio
@@ -460,10 +476,11 @@ class UnitConverterActivity : AppCompatActivity() {
             else -> {
                 topBarDp = 28f
                 cardPadVDp = 4f
+                pickerHeightDp = 25f
                 valueSp = 16.5f * fontRatio
                 swapRowDp = 26f
-                hexRowDp = 24f
-                keypadRowDp = 27f
+                hexRowDp = 23f
+                keypadRowDp = if (showHexRow) 23f else 27f
                 keyMarginDp = 1.5f
                 keyNumberSp = 13.5f * fontRatio
                 keyFuncSp = 11f * fontRatio
@@ -471,8 +488,9 @@ class UnitConverterActivity : AppCompatActivity() {
             }
         }
 
-        binding.convTopBar.layoutParams = binding.convTopBar.layoutParams.apply {
-            height = UiUtils.dpToPx(this@UnitConverterActivity, topBarDp)
+        val topBarPx = UiUtils.dpToPx(this, topBarDp)
+        if (binding.convTopBar.layoutParams.height != topBarPx) {
+            binding.convTopBar.layoutParams = binding.convTopBar.layoutParams.apply { height = topBarPx }
         }
 
         val cardPadH = UiUtils.dpToPx(this, 14f)
@@ -480,20 +498,31 @@ class UnitConverterActivity : AppCompatActivity() {
         binding.cardFrom.setPadding(cardPadH, cardPadV, cardPadH, cardPadV)
         binding.cardTo.setPadding(cardPadH, cardPadV, cardPadH, cardPadV)
 
+        val pickerPx = UiUtils.dpToPx(this, pickerHeightDp)
+        if (binding.btnFromUnitPicker.layoutParams.height != pickerPx) {
+            binding.btnFromUnitPicker.layoutParams = binding.btnFromUnitPicker.layoutParams.apply { height = pickerPx }
+        }
+        if (binding.btnToUnitPicker.layoutParams.height != pickerPx) {
+            binding.btnToUnitPicker.layoutParams = binding.btnToUnitPicker.layoutParams.apply { height = pickerPx }
+        }
+
         binding.tvFromValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, valueSp)
         binding.tvToValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, valueSp)
 
-        binding.swapRefRow.layoutParams = binding.swapRefRow.layoutParams.apply {
-            height = UiUtils.dpToPx(this@UnitConverterActivity, swapRowDp)
+        val swapRowPx = UiUtils.dpToPx(this, swapRowDp)
+        if (binding.swapRefRow.layoutParams.height != swapRowPx) {
+            binding.swapRefRow.layoutParams = binding.swapRefRow.layoutParams.apply { height = swapRowPx }
         }
 
         binding.hexKeypadRow.visibility = if (showHexRow) View.VISIBLE else View.GONE
-        binding.hexKeypadRow.layoutParams = binding.hexKeypadRow.layoutParams.apply {
-            height = UiUtils.dpToPx(this@UnitConverterActivity, hexRowDp)
+        val hexRowPx = UiUtils.dpToPx(this, hexRowDp)
+        if (binding.hexKeypadRow.layoutParams.height != hexRowPx) {
+            binding.hexKeypadRow.layoutParams = binding.hexKeypadRow.layoutParams.apply { height = hexRowPx }
         }
 
-        binding.converterKeypad.layoutParams = binding.converterKeypad.layoutParams.apply {
-            height = UiUtils.dpToPx(this@UnitConverterActivity, keypadRowDp * 4f)
+        val keypadPx = UiUtils.dpToPx(this, keypadRowDp * 4f)
+        if (binding.converterKeypad.layoutParams.height != keypadPx) {
+            binding.converterKeypad.layoutParams = binding.converterKeypad.layoutParams.apply { height = keypadPx }
         }
 
         val marginPx = UiUtils.dpToPx(this, keyMarginDp)

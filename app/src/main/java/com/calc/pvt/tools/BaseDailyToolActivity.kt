@@ -231,9 +231,10 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
 
     protected fun parseDecimal(editText: EditText, fallback: BigDecimal = BigDecimal.ZERO): BigDecimal {
         val raw = editText.text?.toString()?.trim()?.replace(",", "") ?: return fallback
-        if (raw.isEmpty() || raw == "." || raw == "-") return fallback
+        if (raw.isEmpty() || raw == "." || raw == "-" || raw.length > 64) return fallback
         return try {
-            BigDecimal(raw)
+            val parsed = BigDecimal(raw)
+            if (parsed.scale() in -1000..1000) parsed else fallback
         } catch (_: NumberFormatException) {
             fallback
         }

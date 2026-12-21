@@ -325,10 +325,10 @@ class PriceCompareActivity : BaseDailyToolActivity() {
 
     private fun parsePositiveOrNull(editText: EditText): BigDecimal? {
         val raw = editText.text?.toString()?.trim()?.replace(",", "") ?: return null
-        if (raw.isEmpty() || raw == "." || raw == "-") return null
+        if (raw.isEmpty() || raw == "." || raw == "-" || raw.length > 64) return null
         return try {
             val parsed = BigDecimal(raw)
-            if (parsed.signum() > 0) parsed else null
+            if (parsed.signum() > 0 && parsed.scale() in -1000..1000) parsed else null
         } catch (_: NumberFormatException) {
             null
         }

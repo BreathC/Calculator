@@ -110,12 +110,17 @@ object UiUtils {
 
         ViewCompat.setOnApplyWindowInsetsListener(target) { view, windowInsets ->
             val bars = windowInsets.getInsets(typeMask)
-            view.setPadding(
-                initialLeft + if (applyLeft) bars.left else 0,
-                initialTop + if (applyTop) bars.top else 0,
-                initialRight + if (applyRight) bars.right else 0,
-                initialBottom + if (applyBottom) bars.bottom else 0
-            )
+            val newLeft = initialLeft + if (applyLeft) bars.left else 0
+            val newTop = initialTop + if (applyTop) bars.top else 0
+            val newRight = initialRight + if (applyRight) bars.right else 0
+            val newBottom = initialBottom + if (applyBottom) bars.bottom else 0
+            if (view.paddingLeft != newLeft ||
+                view.paddingTop != newTop ||
+                view.paddingRight != newRight ||
+                view.paddingBottom != newBottom
+            ) {
+                view.setPadding(newLeft, newTop, newRight, newBottom)
+            }
             onInsetsApplied?.invoke(bars.left, bars.top, bars.right, bars.bottom)
             windowInsets
         }

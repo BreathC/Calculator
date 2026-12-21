@@ -416,8 +416,9 @@ class FloatingOverlayService : Service() {
                     val dh = (event.rawY - resizeTouchStartY).roundToInt()
                     currentWidthPx = resizeStartW + dw
                     currentHeightPx = resizeStartH + dh
-                    applyBoundsAndScale()
-                    safeUpdateWindowLayout()
+                    if (applyBoundsAndScale(force = false)) {
+                        safeUpdateWindowLayout()
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -975,7 +976,7 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun applyBoundsAndScale() {
+    private fun applyBoundsAndScale(force: Boolean = true): Boolean {
         val (screenW, screenH) = getUsableScreenSizePx()
         val metrics = FloatingOverlayBoundsCalculator.calculate(
             screenWidthPx = screenW,
@@ -988,12 +989,16 @@ class FloatingOverlayService : Service() {
             requestedY = currentY,
             isScientificMode = isScientificMode
         )
-        lastLayoutMetrics = metrics
 
         currentWidthPx = metrics.widthPx
         currentHeightPx = metrics.heightPx
         currentX = metrics.clampedX
         currentY = metrics.clampedY
+
+        if (!force && lastLayoutMetrics == metrics) {
+            return false
+        }
+        lastLayoutMetrics = metrics
 
         layoutParams.width = currentWidthPx
         layoutParams.height = currentHeightPx
@@ -1156,6 +1161,7 @@ class FloatingOverlayService : Service() {
             metrics.sciCornerRadiusDp,
             metrics.sciToggleCornerRadiusDp
         )
+        return true
     }
 
     private fun applyGapBetweenChildren(row: LinearLayout, gapPx: Int) {

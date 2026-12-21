@@ -64,10 +64,16 @@ android {
         resources {
             excludes += listOf(
                 "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json",
+                "**/*.kotlin_builtins",
                 "META-INF/*.kotlin_module",
                 "META-INF/*.version",
                 "META-INF/LICENSE*",
-                "META-INF/NOTICE*"
+                "META-INF/**/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/**/NOTICE*",
+                "META-INF/version-control-info.textproto",
+                "META-INF/com/android/build/gradle/**"
             )
         }
     }
@@ -76,7 +82,6 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.biometric)
 
