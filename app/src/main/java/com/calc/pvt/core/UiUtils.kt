@@ -100,10 +100,12 @@ object UiUtils {
         val typeMask = if (includeIme) {
             WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout() or
+                WindowInsetsCompat.Type.captionBar() or
                 WindowInsetsCompat.Type.ime()
         } else {
             WindowInsetsCompat.Type.systemBars() or
-                WindowInsetsCompat.Type.displayCutout()
+                WindowInsetsCompat.Type.displayCutout() or
+                WindowInsetsCompat.Type.captionBar()
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(target) { view, windowInsets ->

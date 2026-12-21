@@ -59,6 +59,23 @@ class HapticAndWakeAndNotchTest {
         assertTrue(narrow.cutoutH <= h * 0.45f + 0.01f)
         assertEdgeConstraintsHold(narrow)
 
+        // 2b. Extreme-short split / mini freeform where h <= cutoutH + minShoulderRoom -> safe shoulder cap <= 52%
+        val extremeShort = NotchedDisplayDrawable.computeClampedGeometry(
+            boundsLeft = 0f,
+            boundsTop = 0f,
+            boundsRight = 560f,
+            boundsBottom = 100f,
+            cutoutWidthPx = 180f,
+            cutoutHeightPx = 92f,
+            outerRadiusPx = 44f,
+            tabRadiusPx = 40f,
+            innerFilletRadiusPx = 36f,
+            strokeWidthPx = 2f
+        )!!
+        assertTrue(extremeShort.isNotched)
+        assertTrue(extremeShort.cutoutH <= (extremeShort.bottom - extremeShort.top) * 0.52f + 0.01f)
+        assertEdgeConstraintsHold(extremeShort)
+
         // 3. Zero / sub-threshold cutout fallback -> crisp rounded rectangle
         val zeroFallback = NotchedDisplayDrawable.computeClampedGeometry(
             boundsLeft = 0f,

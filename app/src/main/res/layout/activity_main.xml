@@ -61,43 +61,51 @@
                     android:layout_weight="1"
                     android:minHeight="6dp" />
 
-                <HorizontalScrollView
-                    android:id="@+id/hsvExpression"
+                <LinearLayout
+                    android:id="@+id/displayActiveGroup"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
-                    android:fillViewport="true"
-                    android:overScrollMode="never"
-                    android:scrollbars="none">
+                    android:gravity="end|bottom"
+                    android:orientation="vertical">
+
+                    <HorizontalScrollView
+                        android:id="@+id/hsvExpression"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:fillViewport="true"
+                        android:overScrollMode="never"
+                        android:scrollbars="none">
+
+                        <androidx.appcompat.widget.AppCompatTextView
+                            android:id="@+id/tvExpression"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="end"
+                            android:gravity="end|center_vertical"
+                            android:includeFontPadding="false"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="2dp"
+                            android:singleLine="true"
+                            android:text="@string/key_0"
+                            android:textColor="@color/text_primary"
+                            android:textSize="44sp" />
+                    </HorizontalScrollView>
 
                     <androidx.appcompat.widget.AppCompatTextView
-                        android:id="@+id/tvExpression"
-                        android:layout_width="wrap_content"
+                        android:id="@+id/tvPreview"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="end"
+                        android:layout_marginTop="8dp"
+                        android:ellipsize="end"
                         android:gravity="end|center_vertical"
                         android:includeFontPadding="false"
-                        android:paddingStart="6dp"
-                        android:paddingEnd="2dp"
+                        android:maxLines="1"
                         android:singleLine="true"
-                        android:text="@string/key_0"
-                        android:textColor="@color/text_primary"
-                        android:textSize="44sp" />
-                </HorizontalScrollView>
-
-                <androidx.appcompat.widget.AppCompatTextView
-                    android:id="@+id/tvPreview"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:ellipsize="end"
-                    android:gravity="end|center_vertical"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:singleLine="true"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="21sp" />
+                        android:textColor="@color/text_secondary"
+                        android:textSize="21sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -245,15 +253,16 @@
                 android:scaleType="centerInside" />
         </LinearLayout>
 
-        <!-- Portrait Scientific Tray (toggled by √π) -->
+        <!-- Portrait Scientific Tray (toggled by √π when usableHeightDp >= 430dp) -->
         <LinearLayout
             android:id="@+id/scientificTray"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginBottom="4dp"
-            android:layout_weight="1.15"
+            android:layout_weight="0.84"
             android:clipChildren="false"
             android:clipToPadding="false"
+            android:minHeight="0dp"
             android:orientation="vertical"
             android:visibility="gone">
 
@@ -530,6 +539,304 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Compact 1-Row Scrollable Scientific Strip (when usableHeightDp < 430dp) -->
+        <HorizontalScrollView
+            android:id="@+id/sciCompactStrip"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginBottom="3dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:fadingEdgeLength="18dp"
+            android:overScrollMode="never"
+            android:paddingStart="3dp"
+            android:paddingEnd="10dp"
+            android:requiresFadingEdge="horizontal"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/sciCompactRow"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactDegRad"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_deg"
+                    android:textColor="@color/accent_equals"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactInv"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_inv"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactSin"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_sin"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactCos"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_cos"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactTan"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_tan"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactLn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_ln"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactLog"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_log"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactReciprocal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_reciprocal"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactPow2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_pow2"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactSqrt"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_sqrt"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactLParen"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_lparen"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactRParen"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_rparen"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactPowY"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_powy"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactPi"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_pi"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactEuler"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_e"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/btnCompactFact"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:minWidth="44dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/sci_fact"
+                    android:textColor="@color/text_primary"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
         <!-- 4-Column Basic Keypad -->
         <LinearLayout
             android:id="@+id/basicKeypad"
@@ -538,6 +845,7 @@
             android:layout_weight="2.55"
             android:clipChildren="false"
             android:clipToPadding="false"
+            android:minHeight="0dp"
             android:orientation="vertical">
 
             <!-- Row 1: AC, √π, %, ÷ -->

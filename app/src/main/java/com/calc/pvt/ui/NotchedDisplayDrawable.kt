@@ -224,7 +224,8 @@ class NotchedDisplayDrawable(
             outerRadiusPx: Float,
             tabRadiusPx: Float,
             innerFilletRadiusPx: Float,
-            strokeWidthPx: Float
+            strokeWidthPx: Float,
+            minShoulderRoomPx: Float = strokeWidthPx.coerceAtLeast(1f) * 14f
         ): ClampedGeometry? {
             val halfStroke = strokeWidthPx.coerceAtLeast(0f) * 0.5f
             val left = boundsLeft + halfStroke
@@ -240,9 +241,16 @@ class NotchedDisplayDrawable(
             val safeInner = innerFilletRadiusPx.coerceAtLeast(0f)
 
             val cutoutW = cutoutWidthPx.coerceIn(0f, w * MAX_CUTOUT_WIDTH_FRACTION)
-            val cutoutH = cutoutHeightPx.coerceIn(0f, h * MAX_CUTOUT_HEIGHT_FRACTION)
+            val rawCutoutH = cutoutHeightPx.coerceAtLeast(0f)
+            val minRoom = minShoulderRoomPx.coerceAtLeast(0f)
+            val maxAllowedCutoutH = if (h <= rawCutoutH + minRoom) {
+                h * 0.52f
+            } else {
+                h * MAX_CUTOUT_HEIGHT_FRACTION
+            }
+            val effectiveCutoutH = rawCutoutH.coerceIn(0f, maxAllowedCutoutH)
 
-            if (cutoutW < MIN_CUTOUT_PX || cutoutH < MIN_CUTOUT_PX) {
+            if (cutoutW < MIN_CUTOUT_PX || effectiveCutoutH < MIN_CUTOUT_PX) {
                 val r = safeOuter.coerceIn(0f, minOf(w * 0.5f, h * 0.5f))
                 return ClampedGeometry(
                     isNotched = false,
@@ -261,13 +269,22 @@ class NotchedDisplayDrawable(
                 )
             }
 
+            val heightScale = if (rawCutoutH > 0f && effectiveCutoutH < rawCutoutH) {
+                (effectiveCutoutH / rawCutoutH).coerceIn(0f, 1f)
+            } else {
+                1f
+            }
+            val scaledTab = safeTab * heightScale
+            val scaledInner = safeInner * heightScale
+            val scaledShoulder = safeOuter * heightScale
+
             val raisedW = (w - cutoutW).coerceAtLeast(0f)
-            val rightEdgeH = (h - cutoutH).coerceAtLeast(0f)
+            val rightEdgeH = (h - effectiveCutoutH).coerceAtLeast(0f)
 
             val rTopLeft = safeOuter.coerceIn(0f, minOf(raisedW * 0.5f, h * 0.5f))
-            val rTab = safeTab.coerceIn(0f, minOf(raisedW * 0.5f, cutoutH * 0.5f))
-            val rInner = safeInner.coerceIn(0f, minOf(cutoutW * 0.5f, cutoutH * 0.5f))
-            val rShoulder = safeOuter.coerceIn(0f, minOf(cutoutW * 0.5f, rightEdgeH * 0.5f))
+            val rTab = scaledTab.coerceIn(0f, minOf(raisedW * 0.5f, effectiveCutoutH * 0.5f))
+            val rInner = scaledInner.coerceIn(0f, minOf(cutoutW * 0.5f, effectiveCutoutH * 0.5f))
+            val rShoulder = scaledShoulder.coerceIn(0f, minOf(cutoutW * 0.5f, rightEdgeH * 0.5f))
             val rBottomRight = safeOuter.coerceIn(0f, minOf(w * 0.5f, rightEdgeH * 0.5f))
             val rBottomLeft = safeOuter.coerceIn(0f, minOf(w * 0.5f, h * 0.5f))
 
@@ -278,7 +295,7 @@ class NotchedDisplayDrawable(
                 right = right,
                 bottom = bottom,
                 cutoutW = cutoutW,
-                cutoutH = cutoutH,
+                cutoutH = effectiveCutoutH,
                 rTopLeft = rTopLeft,
                 rTab = rTab,
                 rInner = rInner,

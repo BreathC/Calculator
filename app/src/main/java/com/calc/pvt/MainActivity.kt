@@ -121,6 +121,18 @@ class MainActivity : AppCompatActivity() {
     private var colorAccentEquals: Int = 0
     private var colorDangerCrimson: Int = 0
 
+    private data class LayoutKey(
+        val usableWidthPx: Int,
+        val usableHeightPx: Int,
+        val insetLeft: Int,
+        val insetTop: Int,
+        val insetRight: Int,
+        val insetBottom: Int,
+        val sciMode: Boolean,
+        val inMultiWindow: Boolean,
+        val fontScaleBits: Int
+    )
+
     private var lastResponsiveMetrics: ResponsiveMetrics? = null
     private var lastWideZeroWidthPx: Int = -1
 
@@ -130,21 +142,32 @@ class MainActivity : AppCompatActivity() {
     private lateinit var invActiveDrawable: NeuDrawable
     private lateinit var degActiveDrawable: NeuDrawable
     private lateinit var radActiveDrawable: NeuDrawable
+    private var compactInvInactiveDrawable: NeuDrawable? = null
+    private var compactInvActiveDrawable: NeuDrawable? = null
+    private var compactDegActiveDrawable: NeuDrawable? = null
+    private var compactRadActiveDrawable: NeuDrawable? = null
 
     private var lastMeasuredRootWidthPx: Int = -1
     private var lastMeasuredRootHeightPx: Int = -1
     private var lastAppliedUsableWidthPx: Int = -1
     private var lastAppliedUsableHeightPx: Int = -1
-    private var lastAppliedSciMode: Boolean? = null
-    private var lastAppliedFontScale: Float = -1f
+    private var lastInsetLeft: Int = 0
+    private var lastInsetTop: Int = 0
+    private var lastInsetRight: Int = 0
+    private var lastInsetBottom: Int = 0
+    private var lastLayoutKey: LayoutKey? = null
     private var lastAppliedBasicCornerDp: Float = -1f
+    private var lastAppliedBasicShadowScale: Float = -1f
     private var lastAppliedSciCornerDp: Float = -1f
+    private var lastAppliedCompactSciCornerDp: Float = -1f
 
     private lateinit var numberKeys: List<AppCompatTextView>
     private lateinit var functionKeys: List<AppCompatTextView>
     private lateinit var operatorKeys: List<AppCompatTextView>
     private lateinit var standardSciKeys: List<AppCompatTextView>
     private lateinit var allSciKeys: List<AppCompatTextView>
+    private lateinit var compactStandardSciKeys: List<AppCompatTextView>
+    private lateinit var compactSciKeys: List<AppCompatTextView>
     private lateinit var memoryPillViews: List<AppCompatTextView>
 
     private val scientificBackCallback = object : OnBackPressedCallback(false) {
@@ -214,6 +237,7 @@ class MainActivity : AppCompatActivity() {
         setupUtilityAndMemoryBar()
         setupKeypadListeners()
         setupScientificKeypadListeners()
+        setupCompactSciStripListeners()
         setupResponsiveListeners()
 
         updateMemoryButtonsState()
@@ -339,7 +363,30 @@ class MainActivity : AppCompatActivity() {
             binding.btnPi, binding.btnEuler, binding.btnFactorial
         )
         allSciKeys = standardSciKeys + listOf(binding.btnDegRad, binding.btnInv)
+        compactStandardSciKeys = listOfNotNull(
+            binding.btnCompactSin, binding.btnCompactCos, binding.btnCompactTan,
+            binding.btnCompactLn, binding.btnCompactLog, binding.btnCompactReciprocal,
+            binding.btnCompactPow2, binding.btnCompactSqrt,
+            binding.btnCompactLParen, binding.btnCompactRParen, binding.btnCompactPowY,
+            binding.btnCompactPi, binding.btnCompactEuler, binding.btnCompactFact
+        )
+        compactSciKeys = listOfNotNull(binding.btnCompactDegRad, binding.btnCompactInv) + compactStandardSciKeys
         memoryPillViews = listOf(binding.btnMc, binding.btnMr, binding.btnMPlus, binding.btnMMinus)
+
+        enforceZeroMinHeight(binding.basicKeypad)
+        binding.scientificTray?.let { enforceZeroMinHeight(it) }
+        (numberKeys + functionKeys + operatorKeys + listOf(binding.btnEquals) + allSciKeys + compactSciKeys)
+            .forEach { key ->
+                key.minHeight = 0
+                key.minimumHeight = 0
+            }
+    }
+
+    private fun enforceZeroMinHeight(container: LinearLayout) {
+        container.minimumHeight = 0
+        for (i in 0 until container.childCount) {
+            container.getChildAt(i).minimumHeight = 0
+        }
     }
 
     private fun restoreState(savedInstanceState: Bundle?) {
@@ -373,7 +420,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupResponsiveListeners() {
-        UiUtils.applySystemBarInsets(binding.rootCanvas) { _, _, _, _ ->
+        UiUtils.applySystemBarInsets(binding.rootCanvas) { left, top, right, bottom ->
+            lastInsetLeft = left
+            lastInsetTop = top
+            lastInsetRight = right
+            lastInsetBottom = bottom
             applyResponsiveWindowMetrics(force = true)
         }
 
@@ -407,6 +458,7 @@ class MainActivity : AppCompatActivity() {
         val root = binding.rootCanvas
         val density = resources.displayMetrics.density.coerceAtLeast(1f)
         val systemFontScale = resources.configuration.fontScale
+        val inMultiWindow = isInMultiWindowMode
 
         val usableWidthPx: Int
         val usableHeightPx: Int
@@ -418,25 +470,47 @@ class MainActivity : AppCompatActivity() {
             usableHeightPx = (resources.configuration.screenHeightDp * density).toInt().coerceAtLeast(1)
         }
 
-        if (!force &&
-            abs(usableWidthPx - lastAppliedUsableWidthPx) < LAYOUT_DELTA_THRESHOLD_PX &&
-            abs(usableHeightPx - lastAppliedUsableHeightPx) < LAYOUT_DELTA_THRESHOLD_PX &&
-            lastAppliedSciMode == isScientificMode &&
-            lastAppliedFontScale == systemFontScale
+        val currentKey = LayoutKey(
+            usableWidthPx = usableWidthPx,
+            usableHeightPx = usableHeightPx,
+            insetLeft = lastInsetLeft,
+            insetTop = lastInsetTop,
+            insetRight = lastInsetRight,
+            insetBottom = lastInsetBottom,
+            sciMode = isScientificMode,
+            inMultiWindow = inMultiWindow,
+            fontScaleBits = systemFontScale.toBits()
+        )
+        val prevKey = lastLayoutKey
+        if (!force && prevKey != null &&
+            abs(currentKey.usableWidthPx - prevKey.usableWidthPx) < LAYOUT_DELTA_THRESHOLD_PX &&
+            abs(currentKey.usableHeightPx - prevKey.usableHeightPx) < LAYOUT_DELTA_THRESHOLD_PX &&
+            currentKey.insetLeft == prevKey.insetLeft &&
+            currentKey.insetTop == prevKey.insetTop &&
+            currentKey.insetRight == prevKey.insetRight &&
+            currentKey.insetBottom == prevKey.insetBottom &&
+            currentKey.sciMode == prevKey.sciMode &&
+            currentKey.inMultiWindow == prevKey.inMultiWindow &&
+            currentKey.fontScaleBits == prevKey.fontScaleBits
         ) {
             return
         }
 
+        lastLayoutKey = currentKey
         lastAppliedUsableWidthPx = usableWidthPx
         lastAppliedUsableHeightPx = usableHeightPx
-        lastAppliedSciMode = isScientificMode
-        lastAppliedFontScale = systemFontScale
 
+        val actionsW = binding.headerActionsContainer.width
+        val actionsH = binding.headerActionsContainer.height
         val metrics = ResponsiveMetricsCalculator.calculate(
             usableWidthDp = usableWidthPx / density,
             usableHeightDp = usableHeightPx / density,
             isScientificExpanded = isScientificMode,
-            systemFontScale = systemFontScale
+            systemFontScale = systemFontScale,
+            isInMultiWindowMode = inMultiWindow,
+            insetTopDp = lastInsetTop / density,
+            headerActionsWidthDp = if (actionsW > 0) actionsW / density else -1f,
+            headerActionsHeightDp = if (actionsH > 0) actionsH / density else -1f
         )
 
         applyMetricsToViews(metrics)
@@ -450,12 +524,14 @@ class MainActivity : AppCompatActivity() {
         updateScientificBackCallbackState()
 
         val padH = UiUtils.dpToPx(this, metrics.containerPaddingHDp)
+        val padTop = UiUtils.dpToPx(this, metrics.topSplitHandlePaddingDp)
         val padBottom = UiUtils.dpToPx(this, metrics.containerPaddingBottomDp)
-        binding.mainVerticalLayout.setPadding(padH, 0, padH, padBottom)
+        binding.mainVerticalLayout.setPadding(padH, padTop, padH, padBottom)
 
         // Floating Top-Right Action Cluster inside Sculpted Display Pocket
         val topBarH = UiUtils.dpToPx(this, metrics.topBarHeightDp)
         val dispMarginH = UiUtils.dpToPx(this, metrics.displayMarginHDp)
+        val dispMarginTop = UiUtils.dpToPx(this, metrics.displayMarginTopDp)
         val topIconPadV = UiUtils.dpToPx(this, metrics.topBarIconPaddingDp)
         val topTouchW = UiUtils.dpToPx(this, metrics.topBarButtonWidthDp)
         val topGlyphPx = (topBarH - topIconPadV * 2).coerceAtLeast(1)
@@ -482,7 +558,14 @@ class MainActivity : AppCompatActivity() {
         // Sculpted Top Display Cluster extending cleanly into header band
         binding.topDisplayCluster.minimumHeight = UiUtils.dpToPx(this, metrics.displayMinHeightDp)
         (binding.topDisplayCluster.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            lp.weight = metrics.displayWeight
+            if (metrics.useExplicitDisplayHeight) {
+                lp.height = UiUtils.dpToPx(this, metrics.displayHeightDp)
+                lp.weight = 0f
+            } else {
+                lp.height = 0
+                lp.weight = metrics.displayWeight
+            }
+            lp.topMargin = dispMarginTop
             lp.marginStart = dispMarginH
             lp.marginEnd = dispMarginH
             binding.topDisplayCluster.layoutParams = lp
@@ -494,26 +577,23 @@ class MainActivity : AppCompatActivity() {
         syncDisplayNotchCutout(metrics)
 
         binding.tvLastCalculation.includeFontPadding = false
-        binding.tvLastCalculation.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.lastCalcTextSp)
+        applyScaledTextSizePx(binding.tvLastCalculation, metrics.lastCalcTextSp)
         (binding.tvLastCalculation.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.bottomMargin = UiUtils.dpToPx(this, metrics.lastCalcMarginBottomDp)
             binding.tvLastCalculation.layoutParams = lp
         }
-        binding.displayCutoutSpacer.minimumHeight = UiUtils.dpToPx(
-            this,
-            if (metrics.displayCornerScale >= 0.85f) 6f else 4f
-        )
 
         binding.tvExpression.includeFontPadding = false
         applyDynamicExpressionTextSize(binding.tvExpression.text?.toString().orEmpty(), metrics)
         binding.tvPreview.includeFontPadding = false
-        binding.tvPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.previewTextSp)
+        applyScaledTextSizePx(binding.tvPreview, metrics.previewTextSp)
         (binding.tvPreview.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.topMargin = UiUtils.dpToPx(this, metrics.previewMarginTopDp)
             binding.tvPreview.layoutParams = lp
         }
+        updatePreviewVisibilityForCompactDisplay(metrics)
 
-        // Utility & Memory Bar (sleeker MC/MR/M+/M- pills, balanced Copy & enlarged Backspace)
+        // Utility & Memory Bar (sleeker MC/MR/M+/M- pills, balanced Copy & Backspace)
         val memBarH = UiUtils.dpToPx(this, metrics.memoryBarHeightDp)
         (binding.utilityMemoryBar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.height = memBarH
@@ -524,20 +604,28 @@ class MainActivity : AppCompatActivity() {
             binding.utilityMemoryBar.layoutParams = lp
         }
 
+        val narrowWidth = metrics.usableWidthDp < 350f
         val pillW = UiUtils.dpToPx(this, metrics.memoryPillWidthDp)
         val pillH = UiUtils.dpToPx(this, metrics.memoryPillHeightDp)
+        val pillPadH = UiUtils.dpToPx(this, metrics.memoryPillPaddingHDp)
         val pillGap = UiUtils.dpToPx(this, metrics.memoryPillMarginEndDp)
         memoryPillViews.forEachIndexed { index, pill ->
             (pill.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-                lp.width = pillW
+                lp.width = if (narrowWidth) LinearLayout.LayoutParams.WRAP_CONTENT else pillW
                 lp.height = pillH
                 lp.marginEnd = if (index < memoryPillViews.lastIndex || isWideLandscapeActive) pillGap else 0
                 pill.layoutParams = lp
             }
-            pill.setPadding(0, 0, 0, 0)
+            if (narrowWidth) {
+                pill.minWidth = pillW
+                pill.setPadding(pillPadH, 0, pillPadH, 0)
+            } else {
+                pill.minWidth = 0
+                pill.setPadding(0, 0, 0, 0)
+            }
             pill.includeFontPadding = false
             pill.letterSpacing = 0.02f
-            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.memoryTextSp)
+            applyScaledTextSizePx(pill, metrics.memoryTextSp)
         }
 
         val copyW = UiUtils.dpToPx(this, metrics.copyButtonWidthDp)
@@ -547,7 +635,7 @@ class MainActivity : AppCompatActivity() {
         val backH = UiUtils.dpToPx(this, metrics.backspaceHeightDp)
         val backPadH = UiUtils.dpToPx(this, metrics.backspacePadHDp)
         val backPadV = UiUtils.dpToPx(this, metrics.backspacePadVDp)
-        val copyGapEnd = UiUtils.dpToPx(this, 6f)
+        val copyGapEnd = UiUtils.dpToPx(this, if (narrowWidth) 4f else 6f)
         binding.btnCopy.layoutParams = (binding.btnCopy.layoutParams as LinearLayout.LayoutParams).apply {
             width = copyW
             height = copyH
@@ -560,11 +648,15 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnBackspace.setPadding(backPadH, backPadV, backPadH, backPadV)
 
-        // Scientific Tray & Keys
+        // Scientific Tray & Compact 1-Row Strip
         binding.scientificTray?.let { tray ->
             (tray.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.weight = metrics.sciTrayWeight
+                lp.bottomMargin = if (metrics.useSciGrid) UiUtils.dpToPx(this, 4f) else 0
                 tray.layoutParams = lp
+            }
+            if (!isWideLandscapeActive && isScientificMode) {
+                tray.visibility = if (metrics.useSciGrid) View.VISIBLE else View.GONE
             }
         }
         val sciMargin = UiUtils.dpToPx(this, metrics.sciKeyMarginDp)
@@ -576,11 +668,11 @@ class MainActivity : AppCompatActivity() {
             key.setPadding(0, 0, 0, 0)
             key.includeFontPadding = false
             val textSp = if (key === binding.btnDegRad || key === binding.btnInv) {
-                (metrics.sciKeyTextSp - 1.5f).coerceAtLeast(9.5f)
+                (metrics.sciKeyTextSp - 1.5f).coerceAtLeast(9.0f)
             } else {
                 metrics.sciKeyTextSp
             }
-            key.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
+            applyScaledTextSizePx(key, textSp)
         }
         if (isWideLandscapeActive) {
             (binding.btnDegRad.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
@@ -588,6 +680,32 @@ class MainActivity : AppCompatActivity() {
                 lp.height = pillH
                 lp.setMargins(pillGap, 0, 0, 0)
                 binding.btnDegRad.layoutParams = lp
+            }
+        }
+
+        binding.sciCompactStrip?.let { strip ->
+            (strip.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.height = UiUtils.dpToPx(this, metrics.compactSciStripHeightDp)
+                lp.bottomMargin = UiUtils.dpToPx(this, metrics.compactSciStripMarginBottomDp)
+                strip.layoutParams = lp
+            }
+            if (!isWideLandscapeActive) {
+                strip.visibility = if (metrics.useCompactSciStrip) View.VISIBLE else View.GONE
+            }
+            val stripGap = UiUtils.dpToPx(this, metrics.compactSciStripKeyGapDp)
+            val stripMinW = UiUtils.dpToPx(this, metrics.compactSciStripKeyMinWidthDp)
+            val stripPadH = UiUtils.dpToPx(this, 10f)
+            compactSciKeys.forEachIndexed { index, key ->
+                (key.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    lp.marginEnd = if (index < compactSciKeys.lastIndex) stripGap else 0
+                    key.layoutParams = lp
+                }
+                key.minWidth = stripMinW
+                key.minHeight = 0
+                key.minimumHeight = 0
+                key.setPadding(stripPadH, 0, stripPadH, 0)
+                key.includeFontPadding = false
+                applyScaledTextSizePx(key, metrics.compactSciStripTextSp)
             }
         }
 
@@ -603,8 +721,28 @@ class MainActivity : AppCompatActivity() {
         applyBasicKeyStyle(listOf(binding.btnEquals), basicMargin, metrics.basicKeyEqualsTextSp)
         applyWideZeroWidth(metrics, forceUpdate = false)
 
-        applyKeyBackgroundsIfNeeded(metrics.basicKeyCornerRadiusDp, metrics.sciKeyCornerRadiusDp)
+        applyKeyBackgroundsIfNeeded(
+            basicCornerDp = metrics.basicKeyCornerRadiusDp,
+            basicShadowScale = metrics.basicKeyShadowScale,
+            sciCornerDp = metrics.sciKeyCornerRadiusDp
+        )
         updateMemoryButtonsState()
+    }
+
+    private fun applyScaledTextSizePx(view: AppCompatTextView, compensatedSp: Float) {
+        val systemScale = resources.configuration.fontScale.let {
+            if (it.isFinite() && it > 0f) it else 1f
+        }
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        view.setTextSize(TypedValue.COMPLEX_UNIT_PX, compensatedSp * systemScale * density)
+    }
+
+    private fun updatePreviewVisibilityForCompactDisplay(metrics: ResponsiveMetrics? = lastResponsiveMetrics) {
+        val hideBlankCompact = metrics != null &&
+            metrics.isCompactNotchMode &&
+            metrics.displayHeightDp < 68f &&
+            binding.tvPreview.text.isNullOrEmpty()
+        binding.tvPreview.visibility = if (hideBlankCompact) View.GONE else View.VISIBLE
     }
 
     private fun applyWideZeroWidth(metrics: ResponsiveMetrics, forceUpdate: Boolean) {
@@ -647,9 +785,11 @@ class MainActivity : AppCompatActivity() {
                 lp.setMargins(marginPx, marginPx, marginPx, marginPx)
                 key.layoutParams = lp
             }
+            key.minHeight = 0
+            key.minimumHeight = 0
             key.setPadding(0, 0, 0, 0)
             key.includeFontPadding = false
-            key.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+            applyScaledTextSizePx(key, textSizeSp)
         }
     }
 
@@ -662,9 +802,17 @@ class MainActivity : AppCompatActivity() {
         val actionsW = if (actions.width > 0) actions.width else fallbackW
         val actionsH = if (actions.height > 0) actions.height else fallbackH
 
+        val basinFallbackW = (
+            lastAppliedUsableWidthPx - UiUtils.dpToPx(
+                this,
+                (metrics?.containerPaddingHDp ?: 6f) * 2f + (metrics?.displayMarginHDp ?: 3f) * 2f
+            )
+            ).coerceAtLeast(1)
+        val basinW = if (binding.displayBasin.width > 0) binding.displayBasin.width else basinFallbackW
+
         val padLeftPx = UiUtils.dpToPxF(this, 10f)
         val padBottomPx = UiUtils.dpToPxF(this, 6f)
-        val cutoutW = actionsW + padLeftPx
+        val cutoutW = (actionsW + padLeftPx).coerceAtMost(basinW * 0.48f)
         val cutoutH = actionsH + padBottomPx
 
         val scale = (metrics?.displayCornerScale ?: 1.0f).coerceIn(0.65f, 1.0f)
@@ -677,23 +825,66 @@ class MainActivity : AppCompatActivity() {
         )
 
         val dispPadEnd = binding.displayBasin.paddingEnd
-        val lastCalcEndMargin = (cutoutW.roundToInt() + UiUtils.dpToPx(this, 14f) - dispPadEnd)
+        val notchClearancePx = (cutoutW.roundToInt() + UiUtils.dpToPx(this, 12f) - dispPadEnd)
             .coerceAtLeast(cutoutW.roundToInt())
         (binding.tvLastCalculation.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            if (lp.marginEnd != lastCalcEndMargin) {
-                lp.marginEnd = lastCalcEndMargin
+            if (lp.marginEnd != notchClearancePx) {
+                lp.marginEnd = notchClearancePx
                 binding.tvLastCalculation.layoutParams = lp
             }
         }
+
+        val compactNotch = metrics?.isCompactNotchMode == true
+        val activePadEnd = if (compactNotch) {
+            (cutoutW.roundToInt() + UiUtils.dpToPx(this, 12f) - dispPadEnd).coerceAtLeast(0)
+        } else {
+            0
+        }
+        if (binding.displayActiveGroup.paddingEnd != activePadEnd) {
+            binding.displayActiveGroup.setPaddingRelative(0, 0, activePadEnd, 0)
+        }
+
+        binding.displayCutoutSpacer.minimumHeight = if (compactNotch) {
+            0
+        } else {
+            UiUtils.dpToPx(this, if (scale >= 0.85f) 6f else 4f)
+        }
     }
 
-    private fun applyKeyBackgroundsIfNeeded(basicCornerDp: Float, sciCornerDp: Float) {
-        if (lastAppliedBasicCornerDp != basicCornerDp) {
+    private fun applyKeyBackgroundsIfNeeded(
+        basicCornerDp: Float,
+        basicShadowScale: Float,
+        sciCornerDp: Float
+    ) {
+        if (lastAppliedBasicCornerDp != basicCornerDp || lastAppliedBasicShadowScale != basicShadowScale) {
             lastAppliedBasicCornerDp = basicCornerDp
-            numberKeys.forEach { it.background = NeuDrawable.createNumberKey(this, cornerRadiusDp = basicCornerDp) }
-            functionKeys.forEach { it.background = NeuDrawable.createFunctionKey(this, cornerRadiusDp = basicCornerDp) }
-            operatorKeys.forEach { it.background = NeuDrawable.createOperatorKey(this, cornerRadiusDp = basicCornerDp) }
-            binding.btnEquals.background = NeuDrawable.createEqualsKey(this, cornerRadiusDp = basicCornerDp)
+            lastAppliedBasicShadowScale = basicShadowScale
+            numberKeys.forEach {
+                it.background = NeuDrawable.createNumberKey(
+                    this,
+                    cornerRadiusDp = basicCornerDp,
+                    shadowScale = basicShadowScale
+                )
+            }
+            functionKeys.forEach {
+                it.background = NeuDrawable.createFunctionKey(
+                    this,
+                    cornerRadiusDp = basicCornerDp,
+                    shadowScale = basicShadowScale
+                )
+            }
+            operatorKeys.forEach {
+                it.background = NeuDrawable.createOperatorKey(
+                    this,
+                    cornerRadiusDp = basicCornerDp,
+                    shadowScale = basicShadowScale
+                )
+            }
+            binding.btnEquals.background = NeuDrawable.createEqualsKey(
+                this,
+                cornerRadiusDp = basicCornerDp,
+                shadowScale = basicShadowScale
+            )
         }
 
         if (lastAppliedSciCornerDp != sciCornerDp) {
@@ -713,6 +904,45 @@ class MainActivity : AppCompatActivity() {
                 strokeWidthPx = UiUtils.dpToPxF(this, 1f)
             )
             radActiveDrawable = NeuDrawable.createOperatorKey(this, cornerRadiusDp = sciCornerDp)
+            updateInvModeUi()
+            updateAngleModeUi()
+        }
+
+        val compactCornerDp = 10f
+        if (compactStandardSciKeys.isNotEmpty() && lastAppliedCompactSciCornerDp != compactCornerDp) {
+            lastAppliedCompactSciCornerDp = compactCornerDp
+            compactStandardSciKeys.forEach {
+                it.background = NeuDrawable.createFunctionKey(
+                    this,
+                    cornerRadiusDp = compactCornerDp,
+                    shadowScale = 0.5f
+                )
+            }
+            compactInvInactiveDrawable = NeuDrawable.createFunctionKey(
+                this,
+                cornerRadiusDp = compactCornerDp,
+                shadowScale = 0.5f
+            )
+            compactInvActiveDrawable = NeuDrawable.createOperatorKey(
+                this,
+                cornerRadiusDp = compactCornerDp,
+                shadowScale = 0.5f
+            )
+            compactDegActiveDrawable = NeuDrawable(
+                fillColor = ContextCompat.getColor(this, R.color.key_function),
+                cornerRadiusPx = UiUtils.dpToPxF(this, compactCornerDp),
+                elevationPx = UiUtils.dpToPxF(this, 2f),
+                highlightColor = ContextCompat.getColor(this, R.color.neu_highlight),
+                shadowColor = ContextCompat.getColor(this, R.color.neu_shadow),
+                strokeColor = ContextCompat.getColor(this, R.color.accent_operator),
+                strokeWidthPx = UiUtils.dpToPxF(this, 1f),
+                shadowScale = 0.5f
+            )
+            compactRadActiveDrawable = NeuDrawable.createOperatorKey(
+                this,
+                cornerRadiusDp = compactCornerDp,
+                shadowScale = 0.5f
+            )
             updateInvModeUi()
             updateAngleModeUi()
         }
@@ -885,19 +1115,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupScientificKeypadListeners() {
         attachTactileFeedback(binding.btnDegRad, HapticEngine.HapticAction.OPERATOR)
-        binding.btnDegRad.setOnClickListener {
-            angleMode = if (angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
-            updateAngleModeUi()
-            if (!isSignatureShown && rawExpression.isNotEmpty()) {
-                renderExpressionAndPreview(evaluatePreview = true)
-            }
-        }
+        binding.btnDegRad.setOnClickListener { toggleAngleMode() }
 
         attachTactileFeedback(binding.btnInv, HapticEngine.HapticAction.OPERATOR)
-        binding.btnInv.setOnClickListener {
-            isInvMode = !isInvMode
-            updateInvModeUi()
-        }
+        binding.btnInv.setOnClickListener { toggleInvMode() }
 
         attachTactileFeedback(binding.btnSin, HapticEngine.HapticAction.OPERATOR)
         binding.btnSin.setOnClickListener {
@@ -958,6 +1179,44 @@ class MainActivity : AppCompatActivity() {
         binding.btnFactorial.setOnClickListener { onPostfixPressed("!") }
     }
 
+    private fun toggleAngleMode() {
+        angleMode = if (angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
+        updateAngleModeUi()
+        if (!isSignatureShown && rawExpression.isNotEmpty()) {
+            renderExpressionAndPreview(evaluatePreview = true)
+        }
+    }
+
+    private fun toggleInvMode() {
+        isInvMode = !isInvMode
+        updateInvModeUi()
+    }
+
+    private fun setupCompactSciStripListeners() {
+        val bindOp: (AppCompatTextView?, () -> Unit) -> Unit = { view, action ->
+            if (view != null) {
+                attachTactileFeedback(view, HapticEngine.HapticAction.OPERATOR)
+                view.setOnClickListener { action() }
+            }
+        }
+        bindOp(binding.btnCompactDegRad) { toggleAngleMode() }
+        bindOp(binding.btnCompactInv) { toggleInvMode() }
+        bindOp(binding.btnCompactSin) { onScientificFunctionPressed(if (isInvMode) "asin(" else "sin(") }
+        bindOp(binding.btnCompactCos) { onScientificFunctionPressed(if (isInvMode) "acos(" else "cos(") }
+        bindOp(binding.btnCompactTan) { onScientificFunctionPressed(if (isInvMode) "atan(" else "tan(") }
+        bindOp(binding.btnCompactLn) { onScientificFunctionPressed(if (isInvMode) "e^(" else "ln(") }
+        bindOp(binding.btnCompactLog) { onScientificFunctionPressed(if (isInvMode) "10^(" else "log(") }
+        bindOp(binding.btnCompactReciprocal) { onScientificFunctionPressed(if (isInvMode) "abs(" else "inv(") }
+        bindOp(binding.btnCompactPow2) { onPostfixPressed(if (isInvMode) "³" else "²") }
+        bindOp(binding.btnCompactSqrt) { onScientificFunctionPressed(if (isInvMode) "∛(" else "√(") }
+        bindOp(binding.btnCompactLParen) { onOpenParenPressed() }
+        bindOp(binding.btnCompactRParen) { onCloseParenPressed() }
+        bindOp(binding.btnCompactPowY) { onPowerYPressed() }
+        bindOp(binding.btnCompactPi) { onConstantPressed("π") }
+        bindOp(binding.btnCompactEuler) { onConstantPressed("e") }
+        bindOp(binding.btnCompactFact) { onPostfixPressed("!") }
+    }
+
     private fun setScientificMode(enabled: Boolean, animate: Boolean) {
         if (isScientificMode == enabled) return
         isScientificMode = enabled
@@ -968,9 +1227,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyScientificTrayState(animate: Boolean) {
         updateScientificToggleAppearance()
-        val tray = binding.scientificTray ?: return
+        val useCompactStrip = lastResponsiveMetrics?.useCompactSciStrip == true
+        val tray = binding.scientificTray
+        val compactStrip = binding.sciCompactStrip
 
-        tray.animate().cancel()
+        tray?.animate()?.cancel()
+        compactStrip?.animate()?.cancel()
+
+        if (isScientificMode && useCompactStrip && compactStrip != null) {
+            tray?.visibility = View.GONE
+            compactStrip.visibility = View.VISIBLE
+            compactStrip.alpha = 1f
+            compactStrip.translationY = 0f
+            return
+        }
+
+        compactStrip?.visibility = View.GONE
+        if (tray == null) return
+
         if (isScientificMode) {
             tray.visibility = View.VISIBLE
             if (animate && areSystemAnimationsEnabled()) {
@@ -1019,6 +1293,19 @@ class MainActivity : AppCompatActivity() {
         binding.btnReciprocal.setText(if (isInvMode) R.string.sci_abs else R.string.sci_reciprocal)
         binding.btnPow2.setText(if (isInvMode) R.string.sci_pow3 else R.string.sci_pow2)
         binding.btnSqrt.setText(if (isInvMode) R.string.sci_cbrt else R.string.sci_sqrt)
+
+        binding.btnCompactInv?.let { btn ->
+            btn.background = if (isInvMode) compactInvActiveDrawable else compactInvInactiveDrawable
+            btn.setTextColor(colorTextPrimary)
+        }
+        binding.btnCompactSin?.setText(if (isInvMode) R.string.sci_asin else R.string.sci_sin)
+        binding.btnCompactCos?.setText(if (isInvMode) R.string.sci_acos else R.string.sci_cos)
+        binding.btnCompactTan?.setText(if (isInvMode) R.string.sci_atan else R.string.sci_tan)
+        binding.btnCompactLn?.setText(if (isInvMode) R.string.sci_exp else R.string.sci_ln)
+        binding.btnCompactLog?.setText(if (isInvMode) R.string.sci_pow10 else R.string.sci_log)
+        binding.btnCompactReciprocal?.setText(if (isInvMode) R.string.sci_abs else R.string.sci_reciprocal)
+        binding.btnCompactPow2?.setText(if (isInvMode) R.string.sci_pow3 else R.string.sci_pow2)
+        binding.btnCompactSqrt?.setText(if (isInvMode) R.string.sci_cbrt else R.string.sci_sqrt)
     }
 
     private fun updateAngleModeUi() {
@@ -1026,6 +1313,12 @@ class MainActivity : AppCompatActivity() {
         binding.btnDegRad.setText(if (isRad) R.string.sci_rad else R.string.sci_deg)
         binding.btnDegRad.background = if (isRad) radActiveDrawable else degActiveDrawable
         binding.btnDegRad.setTextColor(if (isRad) colorTextPrimary else colorAccentEquals)
+
+        binding.btnCompactDegRad?.let { btn ->
+            btn.setText(if (isRad) R.string.sci_rad else R.string.sci_deg)
+            btn.background = if (isRad) compactRadActiveDrawable else compactDegActiveDrawable
+            btn.setTextColor(if (isRad) colorTextPrimary else colorAccentEquals)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1320,7 +1613,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyDynamicExpressionTextSize(displayExpr: String, metrics: ResponsiveMetrics) {
         var targetSp = ResponsiveMetricsCalculator.computeSteppedExpressionTextSp(displayExpr.length, metrics)
-        binding.tvExpression.setTextSize(TypedValue.COMPLEX_UNIT_SP, targetSp)
+        applyScaledTextSizePx(binding.tvExpression, targetSp)
 
         val containerW = binding.hsvExpression.width
         val availableW = if (containerW > 0) {
@@ -1337,7 +1630,7 @@ class MainActivity : AppCompatActivity() {
             val paint = binding.tvExpression.paint
             while (targetSp > metrics.expressionMinTextSp && paint.measureText(displayExpr) > availableW) {
                 targetSp = (targetSp - 1.5f).coerceAtLeast(metrics.expressionMinTextSp)
-                binding.tvExpression.setTextSize(TypedValue.COMPLEX_UNIT_SP, targetSp)
+                applyScaledTextSizePx(binding.tvExpression, targetSp)
             }
         }
     }
@@ -1415,6 +1708,7 @@ class MainActivity : AppCompatActivity() {
             else -> colorTextSecondary
         }
         binding.tvPreview.setTextColor(color)
+        updatePreviewVisibilityForCompactDisplay()
     }
 
     private fun toCanonicalResultString(value: BigDecimal): String {

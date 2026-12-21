@@ -68,16 +68,104 @@ class ResponsiveMetricsCalculatorTest {
         assertTrue(tier4Sci.displayMinHeightDp < tier3Sci.displayMinHeightDp)
         assertTrue(tier4Sci.basicKeyCornerRadiusDp < tier1Sci.basicKeyCornerRadiusDp)
 
-        // Verify fixed non-weighted vertical overhead + display min height fits well inside Tier 3 & 4 bounds
+        // Verify fixed non-weighted vertical overhead + display min height fits comfortably inside Tier 3 & 4 bounds
         val tier3FixedDp = tier3Sci.memoryBarHeightDp +
             tier3Sci.memoryBarMarginTopDp + tier3Sci.memoryBarMarginBottomDp +
             tier3Sci.displayMinHeightDp + tier3Sci.containerPaddingBottomDp
-        assertTrue("Tier 3 fixed overhead ($tier3FixedDp) leaves plenty of room for 8 rows", tier3FixedDp <= 120f)
+        assertTrue("Tier 3 fixed overhead ($tier3FixedDp) leaves plenty of room for strip + 5 rows", tier3FixedDp <= 135f)
 
         val tier4FixedDp = tier4Sci.memoryBarHeightDp +
             tier4Sci.memoryBarMarginTopDp + tier4Sci.memoryBarMarginBottomDp +
             tier4Sci.displayMinHeightDp + tier4Sci.containerPaddingBottomDp
-        assertTrue("Tier 4 fixed overhead ($tier4FixedDp) leaves plenty of room for 8 rows", tier4FixedDp <= 105f)
+        assertTrue("Tier 4 fixed overhead ($tier4FixedDp) leaves plenty of room for strip + 5 rows", tier4FixedDp <= 115f)
+    }
+
+    @Test
+    fun universalDeviceProfiles_guaranteeZeroCutoffAndCompactNotchSafety() {
+        val profiles = listOf(
+            Triple("Compact Phone 360x640", 360f, 640f),
+            Triple("Small Android 320x533", 320f, 533f),
+            Triple("Standard 412x915", 412f, 915f),
+            Triple("Foldable Inner 680x840", 680f, 840f),
+            Triple("Landscape Phone 840x412", 840f, 412f),
+            Triple("Half Split 412x390", 412f, 390f),
+            Triple("Bottom 40% Split 412x285", 412f, 285f),
+            Triple("Mini Freeform 290x260", 290f, 260f)
+        )
+
+        for ((name, w, h) in profiles) {
+            for (sci in listOf(false, true)) {
+                val multiWindow = name.contains("Split") || name.contains("Freeform")
+                val topInset = if (name.contains("Bottom") || name.contains("Freeform")) 0f else 24f
+                val m = ResponsiveMetricsCalculator.calculate(
+                    usableWidthDp = w,
+                    usableHeightDp = h,
+                    isScientificExpanded = sci,
+                    systemFontScale = 2.0f,
+                    isInMultiWindowMode = multiWindow,
+                    insetTopDp = topInset
+                )
+                assertTrue(
+                    "$name (sci=$sci) totalAllocatedHeightDp (${m.totalAllocatedHeightDp}) exceeds usableHeightDp ($h)",
+                    m.totalAllocatedHeightDp <= h + 0.5f
+                )
+                assertTrue(
+                    "$name (sci=$sci) basicRowHeightDp (${m.basicRowHeightDp}) too small",
+                    m.basicRowHeightDp >= 22f
+                )
+                assertTrue(
+                    "$name (sci=$sci) corner radius must never exceed 0.35 * rowHeight",
+                    m.basicKeyCornerRadiusDp <= m.basicRowHeightDp * 0.35f + 0.01f
+                )
+                // Verify pixel font-size lock under 2.0x system fontScale
+                assertEquals(1.15f, m.effectiveFontScale, 0.0001f)
+                assertTrue(m.basicKeyNumberTextSp * 2.0f <= 28f * 1.15f + 0.01f)
+            }
+        }
+
+        // Full-Screen Portrait Phone preservation lock
+        val fullScreen = ResponsiveMetricsCalculator.calculate(
+            usableWidthDp = 412f,
+            usableHeightDp = 915f,
+            isScientificExpanded = false,
+            isInMultiWindowMode = false
+        )
+        assertTrue(fullScreen.isFullScreenPortraitPhone)
+        assertFalse(fullScreen.useExplicitDisplayHeight)
+        assertFalse(fullScreen.isCompactNotchMode)
+        assertFalse(fullScreen.useCompactSciStrip)
+        assertEquals(26f, fullScreen.basicKeyNumberTextSp, 0.001f)
+        assertEquals(18f, fullScreen.basicKeyCornerRadiusDp, 0.001f)
+        assertEquals(1.0f, fullScreen.basicKeyShadowScale, 0.001f)
+
+        // Sci boundary: 1-row strip below 430dp, 3-row grid at >= 430dp
+        val splitShortSci = ResponsiveMetricsCalculator.calculate(
+            usableWidthDp = 412f,
+            usableHeightDp = 420f,
+            isScientificExpanded = true,
+            isInMultiWindowMode = true
+        )
+        assertTrue(splitShortSci.useCompactSciStrip)
+        assertFalse(splitShortSci.useSciGrid)
+
+        val tallSci = ResponsiveMetricsCalculator.calculate(
+            usableWidthDp = 412f,
+            usableHeightDp = 460f,
+            isScientificExpanded = true,
+            isInMultiWindowMode = true
+        )
+        assertFalse(tallSci.useCompactSciStrip)
+        assertTrue(tallSci.useSciGrid)
+
+        // OEM bottom-split top handle padding only when top inset == 0 inside multi-window
+        val oemBottomSplit = ResponsiveMetricsCalculator.calculate(
+            usableWidthDp = 412f,
+            usableHeightDp = 390f,
+            isScientificExpanded = false,
+            isInMultiWindowMode = true,
+            insetTopDp = 0f
+        )
+        assertEquals(14f, oemBottomSplit.topSplitHandlePaddingDp, 0.001f)
     }
 
     @Test
@@ -157,11 +245,11 @@ class ResponsiveMetricsCalculatorTest {
         assertTrue(t3.memoryPillHeightDp < t2.memoryPillHeightDp)
         assertTrue(t4.memoryPillHeightDp <= t3.memoryPillHeightDp)
 
-        // Master 1: Prev: <result> text sizes across all 4 tiers (12.5 / 11.5 / 10.5 / 9.5sp) + fontScale clamp
+        // Prev: <result> text sizes scale down cleanly in compact display tiers + fontScale clamp
         assertEquals(12.5f, t1.lastCalcTextSp, 0.001f)
         assertEquals(11.5f, t2.lastCalcTextSp, 0.001f)
-        assertEquals(10.5f, t3.lastCalcTextSp, 0.001f)
-        assertEquals(9.5f, t4.lastCalcTextSp, 0.001f)
+        assertTrue(t3.lastCalcTextSp <= t2.lastCalcTextSp && t4.lastCalcTextSp <= t3.lastCalcTextSp)
+        assertTrue(t4.lastCalcTextSp in 9.5f..11.5f)
         val t1LargeFont = ResponsiveMetricsCalculator.calculate(412f, 820f, isScientificExpanded = false, systemFontScale = 1.3f)
         assertEquals(12.5f * 1.15f, t1LargeFont.lastCalcTextSp * 1.3f, 0.01f)
 

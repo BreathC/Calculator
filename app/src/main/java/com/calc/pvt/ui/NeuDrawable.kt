@@ -33,7 +33,8 @@ class NeuDrawable(
     private val highlightColor: Int,
     private val shadowColor: Int,
     private val strokeColor: Int = Color.TRANSPARENT,
-    private val strokeWidthPx: Float = 0f
+    private val strokeWidthPx: Float = 0f,
+    private val shadowScale: Float = 1f
 ) : Drawable() {
 
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -111,7 +112,8 @@ class NeuDrawable(
                 highlightColor = highlightColor,
                 shadowColor = shadowColor,
                 strokeColor = strokeColor,
-                strokeWidthBits = strokeWidthPx.toBits()
+                strokeWidthBits = strokeWidthPx.toBits(),
+                shadowScaleBits = shadowScale.toBits()
             )
         }
     }
@@ -140,8 +142,9 @@ class NeuDrawable(
         radius: Float,
         inset: Float
     ) {
-        val offset = inset * 0.42f
-        val blur = (inset * 0.7f).coerceAtLeast(1f)
+        val clampedShadowScale = shadowScale.coerceIn(0.25f, 1.5f)
+        val offset = inset * 0.42f * clampedShadowScale
+        val blur = (inset * 0.7f * clampedShadowScale).coerceAtLeast(0.75f)
 
         val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = withAlpha(shadowColor, 215)
@@ -268,12 +271,17 @@ class NeuDrawable(
             highlightColor: Int,
             shadowColor: Int,
             strokeColor: Int,
-            strokeWidthBits: Int
+            strokeWidthBits: Int,
+            shadowScaleBits: Int = 1f.toBits()
         ): String {
-            return "$width:$height:${if (pressed) 1 else 0}:$fillColor:$cornerRadiusBits:$elevationBits:$highlightColor:$shadowColor:$strokeColor:$strokeWidthBits"
+            return "$width:$height:${if (pressed) 1 else 0}:$fillColor:$cornerRadiusBits:$elevationBits:$highlightColor:$shadowColor:$strokeColor:$strokeWidthBits:$shadowScaleBits"
         }
 
-        fun createNumberKey(context: Context, cornerRadiusDp: Float = 18f): NeuDrawable {
+        fun createNumberKey(
+            context: Context,
+            cornerRadiusDp: Float = 18f,
+            shadowScale: Float = 1f
+        ): NeuDrawable {
             return NeuDrawable(
                 fillColor = ContextCompat.getColor(context, R.color.key_number),
                 cornerRadiusPx = UiUtils.dpToPxF(context, cornerRadiusDp),
@@ -281,11 +289,16 @@ class NeuDrawable(
                 highlightColor = ContextCompat.getColor(context, R.color.neu_highlight),
                 shadowColor = ContextCompat.getColor(context, R.color.neu_shadow),
                 strokeColor = ContextCompat.getColor(context, R.color.neu_stroke_subtle),
-                strokeWidthPx = UiUtils.dpToPxF(context, 0.75f)
+                strokeWidthPx = UiUtils.dpToPxF(context, 0.75f),
+                shadowScale = shadowScale
             )
         }
 
-        fun createFunctionKey(context: Context, cornerRadiusDp: Float = 18f): NeuDrawable {
+        fun createFunctionKey(
+            context: Context,
+            cornerRadiusDp: Float = 18f,
+            shadowScale: Float = 1f
+        ): NeuDrawable {
             return NeuDrawable(
                 fillColor = ContextCompat.getColor(context, R.color.key_function),
                 cornerRadiusPx = UiUtils.dpToPxF(context, cornerRadiusDp),
@@ -293,27 +306,38 @@ class NeuDrawable(
                 highlightColor = ContextCompat.getColor(context, R.color.neu_highlight),
                 shadowColor = ContextCompat.getColor(context, R.color.neu_shadow),
                 strokeColor = ContextCompat.getColor(context, R.color.neu_stroke_subtle),
-                strokeWidthPx = UiUtils.dpToPxF(context, 0.75f)
+                strokeWidthPx = UiUtils.dpToPxF(context, 0.75f),
+                shadowScale = shadowScale
             )
         }
 
-        fun createOperatorKey(context: Context, cornerRadiusDp: Float = 18f): NeuDrawable {
+        fun createOperatorKey(
+            context: Context,
+            cornerRadiusDp: Float = 18f,
+            shadowScale: Float = 1f
+        ): NeuDrawable {
             return NeuDrawable(
                 fillColor = ContextCompat.getColor(context, R.color.accent_operator),
                 cornerRadiusPx = UiUtils.dpToPxF(context, cornerRadiusDp),
                 elevationPx = UiUtils.dpToPxF(context, 4f),
                 highlightColor = ContextCompat.getColor(context, R.color.neu_operator_highlight),
-                shadowColor = ContextCompat.getColor(context, R.color.neu_operator_shadow)
+                shadowColor = ContextCompat.getColor(context, R.color.neu_operator_shadow),
+                shadowScale = shadowScale
             )
         }
 
-        fun createEqualsKey(context: Context, cornerRadiusDp: Float = 18f): NeuDrawable {
+        fun createEqualsKey(
+            context: Context,
+            cornerRadiusDp: Float = 18f,
+            shadowScale: Float = 1f
+        ): NeuDrawable {
             return NeuDrawable(
                 fillColor = ContextCompat.getColor(context, R.color.accent_equals),
                 cornerRadiusPx = UiUtils.dpToPxF(context, cornerRadiusDp),
                 elevationPx = UiUtils.dpToPxF(context, 4f),
                 highlightColor = ContextCompat.getColor(context, R.color.neu_equals_highlight),
-                shadowColor = ContextCompat.getColor(context, R.color.neu_equals_shadow)
+                shadowColor = ContextCompat.getColor(context, R.color.neu_equals_shadow),
+                shadowScale = shadowScale
             )
         }
 
