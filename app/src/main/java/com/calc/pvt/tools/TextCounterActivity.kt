@@ -26,6 +26,7 @@ import androidx.core.widget.TextViewCompat
 import com.calc.pvt.R
 import com.calc.pvt.core.AppExecutors
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityTextCounterBinding
 import com.calc.pvt.engine.NumberFormatter
@@ -91,6 +92,7 @@ class TextCounterActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
         colorTextPrimary = ContextCompat.getColor(this, R.color.text_primary)
         colorTextSecondary = ContextCompat.getColor(this, R.color.text_secondary)
         colorAccentEquals = ContextCompat.getColor(this, R.color.accent_equals)
@@ -128,7 +130,7 @@ class TextCounterActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        ScreenWakeHelper.apply(this)
         applyAdaptiveMetricsLayout(force = false)
     }
 

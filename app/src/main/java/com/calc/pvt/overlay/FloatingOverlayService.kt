@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -29,7 +30,9 @@ import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
 import com.calc.pvt.MainActivity
 import com.calc.pvt.R
+import com.calc.pvt.core.HapticEngine
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.OverlayFloatingCalculatorBinding
 import com.calc.pvt.engine.AngleMode
@@ -127,6 +130,22 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (!isOverlayAttached || !::layoutParams.isInitialized) return@OnSharedPreferenceChangeListener
+        when (key) {
+            PreferencesStore.KEY_KEEP_SCREEN_ON -> {
+                ScreenWakeHelper.applyToOverlayParams(layoutParams, prefs.keepScreenOn)
+                safeUpdateWindowLayout()
+            }
+            PreferencesStore.KEY_INDIAN_GROUPING, PreferencesStore.KEY_DECIMAL_PRECISION -> {
+                renderLastCalcBanner()
+                renderExpressionAndPreview(
+                    evaluatePreview = rawExpression.isNotEmpty() && !isSignatureShown && !isErrorPreview
+                )
+            }
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -152,12 +171,14 @@ class FloatingOverlayService : Service() {
         }
 
         initWindowParams()
+        prefs.registerChangeListener(prefChangeListener)
         collectKeyGroups()
         setupTopBarAndSlider()
         setupMoveAndResizeHandles()
         setupUtilityAndKeypad(themedContext)
         updateAngleAndInvUi()
         updateSciTrayVisibility()
+        renderLastCalcBanner()
         renderExpressionAndPreview(evaluatePreview = false)
         applyBoundsAndScale()
 
@@ -189,6 +210,8 @@ class FloatingOverlayService : Service() {
                 sizeChanged = true
             }
             updateSciTrayVisibility()
+            renderLastCalcBanner()
+            ScreenWakeHelper.applyToOverlayParams(layoutParams, prefs.keepScreenOn)
             if (sizeChanged) {
                 applyBoundsAndScale()
                 safeUpdateWindowLayout()
@@ -209,6 +232,7 @@ class FloatingOverlayService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!::binding.isInitialized || !isOverlayAttached) return
+        ScreenWakeHelper.applyToOverlayParams(layoutParams, prefs.keepScreenOn)
         applyBoundsAndScale()
         safeUpdateWindowLayout()
     }
@@ -217,6 +241,9 @@ class FloatingOverlayService : Service() {
         flushPendingAutoSaveDraft()
         cancelBackspaceRepeat()
         mainHandler.removeCallbacksAndMessages(null)
+        if (::prefs.isInitialized) {
+            prefs.unregisterChangeListener(prefChangeListener)
+        }
         releaseViewListeners()
         detachOverlayView()
         super.onDestroy()
@@ -256,6 +283,7 @@ class FloatingOverlayService : Service() {
             x = currentX
             y = currentY
             alpha = initialAlpha
+            ScreenWakeHelper.applyToOverlayParams(this, prefs.keepScreenOn)
         }
     }
 
@@ -282,6 +310,7 @@ class FloatingOverlayService : Service() {
         binding.seekOverlayOpacity.max = 70
         binding.seekOverlayOpacity.progress = initialPct - 30
         binding.tvOverlayOpacityPct.text = "${initialPct}%"
+        var lastOpacityHapticStep = initialPct / 5
 
         binding.seekOverlayOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -289,6 +318,13 @@ class FloatingOverlayService : Service() {
                 val alphaVal = pct / 100f
                 binding.tvOverlayOpacityPct.text = "${pct}%"
                 layoutParams.alpha = alphaVal
+                if (fromUser) {
+                    val step = pct / 5
+                    if (step != lastOpacityHapticStep) {
+                        lastOpacityHapticStep = step
+                        seekBar?.let { HapticEngine.tick(it) }
+                    }
+                }
                 if (isOverlayAttached) {
                     safeUpdateWindowLayout()
                 }
@@ -302,18 +338,18 @@ class FloatingOverlayService : Service() {
             }
         })
 
+        attachOverlayTouchHaptic(binding.btnOverlaySciToggle, HapticEngine.HapticAction.OPERATOR)
         binding.btnOverlaySciToggle.setOnClickListener {
-            UiUtils.performHaptic(it)
             toggleScientificMode()
         }
 
+        attachOverlayTouchHaptic(binding.btnOverlayExpand, HapticEngine.HapticAction.OPERATOR)
         binding.btnOverlayExpand.setOnClickListener {
-            UiUtils.performHaptic(it)
             expandToMainApp()
         }
 
+        attachOverlayTouchHaptic(binding.btnOverlayClose, HapticEngine.HapticAction.OPERATOR)
         binding.btnOverlayClose.setOnClickListener {
-            UiUtils.performHaptic(it)
             stopSelf()
         }
     }
@@ -368,7 +404,7 @@ class FloatingOverlayService : Service() {
         binding.btnOverlayResize.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    UiUtils.performHaptic(view)
+                    HapticEngine.action(view)
                     resizeStartW = currentWidthPx
                     resizeStartH = currentHeightPx
                     resizeTouchStartX = event.rawX
@@ -394,9 +430,19 @@ class FloatingOverlayService : Service() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
+    private fun attachOverlayTouchHaptic(view: View, action: HapticEngine.HapticAction) {
+        view.setOnTouchListener { v, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN && v.isEnabled) {
+                HapticEngine.dispatch(v, action)
+            }
+            false
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupUtilityAndKeypad(themedContext: Context) {
+        attachOverlayTouchHaptic(binding.tvOverlayAngleBadge, HapticEngine.HapticAction.OPERATOR)
         binding.tvOverlayAngleBadge.setOnClickListener {
-            UiUtils.performHaptic(it)
             toggleAngleMode()
         }
 
@@ -423,7 +469,7 @@ class FloatingOverlayService : Service() {
                     bsDownX = event.x
                     bsDownY = event.y
                     view.isPressed = true
-                    UiUtils.performHaptic(view)
+                    HapticEngine.clearDelete(view)
                     performBackspaceStep(fromRepeat = false)
                     mainHandler.removeCallbacks(longPressTrigger)
                     mainHandler.postDelayed(longPressTrigger, BACKSPACE_REPEAT_INITIAL_DELAY_MS)
@@ -467,8 +513,8 @@ class FloatingOverlayService : Service() {
             binding.btnOv9 to "9"
         )
         digitMap.forEach { (view, digit) ->
+            attachOverlayTouchHaptic(view, HapticEngine.HapticAction.DIGIT)
             view.setOnClickListener {
-                UiUtils.performHaptic(it)
                 rawExpression = ExpressionEditor.appendDigit(rawExpression, digit, justCommittedResult)
                 justCommittedResult = false
                 isSignatureShown = false
@@ -476,8 +522,8 @@ class FloatingOverlayService : Service() {
             }
         }
 
+        attachOverlayTouchHaptic(binding.btnOvDot, HapticEngine.HapticAction.DIGIT)
         binding.btnOvDot.setOnClickListener {
-            UiUtils.performHaptic(it)
             rawExpression = ExpressionEditor.appendDecimal(rawExpression, justCommittedResult)
             justCommittedResult = false
             isSignatureShown = false
@@ -491,8 +537,8 @@ class FloatingOverlayService : Service() {
             binding.btnOvDiv to "÷"
         )
         opMap.forEach { (view, op) ->
+            attachOverlayTouchHaptic(view, HapticEngine.HapticAction.OPERATOR)
             view.setOnClickListener {
-                UiUtils.performHaptic(it)
                 rawExpression = ExpressionEditor.appendOperator(rawExpression, op)
                 justCommittedResult = false
                 isSignatureShown = false
@@ -500,16 +546,16 @@ class FloatingOverlayService : Service() {
             }
         }
 
+        attachOverlayTouchHaptic(binding.btnOvPercent, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvPercent.setOnClickListener {
-            UiUtils.performHaptic(it)
             rawExpression = ExpressionEditor.appendPercent(rawExpression)
             justCommittedResult = false
             isSignatureShown = false
             renderExpressionAndPreview(evaluatePreview = true)
         }
 
+        attachOverlayTouchHaptic(binding.btnOvAc, HapticEngine.HapticAction.CLEAR_DELETE)
         binding.btnOvAc.setOnClickListener {
-            UiUtils.performHaptic(it)
             flushPendingAutoSaveDraft()
             activeDraftHistoryId = null
             rawExpression = ""
@@ -521,95 +567,95 @@ class FloatingOverlayService : Service() {
             renderExpressionAndPreview(evaluatePreview = false)
         }
 
+        attachOverlayTouchHaptic(binding.btnOvSciKey, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvSciKey.setOnClickListener {
-            UiUtils.performHaptic(it)
             toggleScientificMode()
         }
 
+        attachOverlayTouchHaptic(binding.btnOvEquals, HapticEngine.HapticAction.CONFIRM)
         binding.btnOvEquals.setOnClickListener {
-            UiUtils.performConfirmHaptic(it)
             onEqualsPressed()
         }
 
         // Scientific 3-row listeners
+        attachOverlayTouchHaptic(binding.btnOvDegRad, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvDegRad.setOnClickListener {
-            UiUtils.performHaptic(it)
             toggleAngleMode()
         }
+        attachOverlayTouchHaptic(binding.btnOvInv, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvInv.setOnClickListener {
-            UiUtils.performHaptic(it)
             isInvMode = !isInvMode
             updateAngleAndInvUi()
         }
+        attachOverlayTouchHaptic(binding.btnOvSin, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvSin.setOnClickListener {
-            UiUtils.performHaptic(it)
             appendSciFn(if (isInvMode) "asin(" else "sin(")
         }
+        attachOverlayTouchHaptic(binding.btnOvCos, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvCos.setOnClickListener {
-            UiUtils.performHaptic(it)
             appendSciFn(if (isInvMode) "acos(" else "cos(")
         }
+        attachOverlayTouchHaptic(binding.btnOvTan, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvTan.setOnClickListener {
-            UiUtils.performHaptic(it)
             appendSciFn(if (isInvMode) "atan(" else "tan(")
         }
+        attachOverlayTouchHaptic(binding.btnOvLn, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvLn.setOnClickListener {
-            UiUtils.performHaptic(it)
             appendSciFn(if (isInvMode) "e^(" else "ln(")
         }
+        attachOverlayTouchHaptic(binding.btnOvLog, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvLog.setOnClickListener {
-            UiUtils.performHaptic(it)
             appendSciFn(if (isInvMode) "10^(" else "log(")
         }
+        attachOverlayTouchHaptic(binding.btnOvRecip, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvRecip.setOnClickListener {
-            UiUtils.performHaptic(it)
             appendSciFn(if (isInvMode) "abs(" else "inv(")
         }
+        attachOverlayTouchHaptic(binding.btnOvPow2, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvPow2.setOnClickListener {
-            UiUtils.performHaptic(it)
             appendPostfix(if (isInvMode) "³" else "²")
         }
+        attachOverlayTouchHaptic(binding.btnOvSqrt, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvSqrt.setOnClickListener {
-            UiUtils.performHaptic(it)
             appendSciFn(if (isInvMode) "∛(" else "√(")
         }
+        attachOverlayTouchHaptic(binding.btnOvLParen, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvLParen.setOnClickListener {
-            UiUtils.performHaptic(it)
             rawExpression = ExpressionEditor.appendOpenParen(rawExpression, justCommittedResult)
             justCommittedResult = false
             isSignatureShown = false
             renderExpressionAndPreview(evaluatePreview = true)
         }
+        attachOverlayTouchHaptic(binding.btnOvRParen, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvRParen.setOnClickListener {
-            UiUtils.performHaptic(it)
             rawExpression = ExpressionEditor.appendCloseParen(rawExpression)
             justCommittedResult = false
             isSignatureShown = false
             renderExpressionAndPreview(evaluatePreview = true)
         }
+        attachOverlayTouchHaptic(binding.btnOvPowY, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvPowY.setOnClickListener {
-            UiUtils.performHaptic(it)
             rawExpression = ExpressionEditor.appendPowerY(rawExpression)
             justCommittedResult = false
             isSignatureShown = false
             renderExpressionAndPreview(evaluatePreview = true)
         }
+        attachOverlayTouchHaptic(binding.btnOvPi, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvPi.setOnClickListener {
-            UiUtils.performHaptic(it)
             rawExpression = ExpressionEditor.appendConstant(rawExpression, "π", justCommittedResult)
             justCommittedResult = false
             isSignatureShown = false
             renderExpressionAndPreview(evaluatePreview = true)
         }
+        attachOverlayTouchHaptic(binding.btnOvEuler, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvEuler.setOnClickListener {
-            UiUtils.performHaptic(it)
             rawExpression = ExpressionEditor.appendConstant(rawExpression, "e", justCommittedResult)
             justCommittedResult = false
             isSignatureShown = false
             renderExpressionAndPreview(evaluatePreview = true)
         }
+        attachOverlayTouchHaptic(binding.btnOvFact, HapticEngine.HapticAction.OPERATOR)
         binding.btnOvFact.setOnClickListener {
-            UiUtils.performHaptic(it)
             appendPostfix("!")
         }
     }
@@ -691,7 +737,7 @@ class FloatingOverlayService : Service() {
             return
         }
         if (fromRepeat) {
-            UiUtils.performHaptic(binding.btnOverlayBackspace)
+            HapticEngine.clearDelete(binding.btnOverlayBackspace)
         }
         rawExpression = ExpressionEditor.backspace(rawExpression)
         justCommittedResult = false
@@ -740,6 +786,7 @@ class FloatingOverlayService : Service() {
                     isError = false
                 )
                 activeDraftHistoryId = null
+                renderLastCalcBanner()
                 rawExpression = canonical
                 justCommittedResult = true
                 isSignatureShown = false
@@ -749,6 +796,7 @@ class FloatingOverlayService : Service() {
                 renderExpressionAndPreview(evaluatePreview = false)
             }
             is EvalResult.Error -> {
+                HapticEngine.reject(binding.btnOvEquals)
                 isSignatureShown = false
                 isErrorPreview = true
                 lastPreviewText = res.message
@@ -835,12 +883,20 @@ class FloatingOverlayService : Service() {
     }
 
     private fun showIdlePrevOrEmpty() {
+        renderLastCalcBanner()
+        binding.tvOverlayPreview.text = ""
+        binding.tvOverlayPreview.setTextColor(colorTextSecondary)
+    }
+
+    private fun renderLastCalcBanner() {
         val prevLabel = MainActivity.formatPrevResultLabel(prefs.lastCalcResult)
         if (prevLabel != null) {
-            binding.tvOverlayPreview.text = prevLabel
-            binding.tvOverlayPreview.setTextColor(colorTextLastCalc)
+            binding.tvOverlayLastCalc.text = prevLabel
+            binding.tvOverlayLastCalc.setTextColor(colorTextLastCalc)
+            binding.tvOverlayLastCalc.visibility = View.VISIBLE
         } else {
-            binding.tvOverlayPreview.text = ""
+            binding.tvOverlayLastCalc.text = " "
+            binding.tvOverlayLastCalc.visibility = View.INVISIBLE
         }
     }
 
@@ -1000,6 +1056,7 @@ class FloatingOverlayService : Service() {
             metrics.displayPaddingVPx
         )
         applyOverlaySteppedExprSize(binding.tvOverlayExpr.text?.toString().orEmpty(), metrics)
+        binding.tvOverlayLastCalc.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.lastCalcTextSp)
         binding.tvOverlayPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.previewTextSp)
 
         binding.overlayUtilityRow.layoutParams?.let { lp ->
@@ -1168,12 +1225,13 @@ class FloatingOverlayService : Service() {
             else -> ""
         }
         if (valueToCopy.isEmpty()) {
+            HapticEngine.reject(binding.btnOverlayCopy)
             Toast.makeText(ctx, getString(R.string.msg_nothing_to_copy), Toast.LENGTH_SHORT).show()
             return
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), valueToCopy))
-        UiUtils.performConfirmHaptic(binding.btnOverlayCopy)
+        HapticEngine.confirm(binding.btnOverlayCopy)
         Toast.makeText(ctx, getString(R.string.msg_copied), Toast.LENGTH_SHORT).show()
     }
 
@@ -1244,6 +1302,15 @@ class FloatingOverlayService : Service() {
         binding.overlayTopDragZone.setOnTouchListener(null)
         binding.btnOverlayResize.setOnTouchListener(null)
         binding.btnOverlayBackspace.setOnTouchListener(null)
+        binding.btnOverlaySciToggle.setOnTouchListener(null)
+        binding.btnOverlayExpand.setOnTouchListener(null)
+        binding.btnOverlayClose.setOnTouchListener(null)
+        binding.tvOverlayAngleBadge.setOnTouchListener(null)
+        binding.btnOvEquals.setOnTouchListener(null)
+        numberKeys.forEach { it.setOnTouchListener(null) }
+        functionKeys.forEach { it.setOnTouchListener(null) }
+        operatorKeys.forEach { it.setOnTouchListener(null) }
+        sciKeys.forEach { it.setOnTouchListener(null) }
     }
 
     private fun toCanonicalString(value: BigDecimal): String {

@@ -18,6 +18,7 @@ import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import com.calc.pvt.R
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityToolsHubBinding
 import kotlin.math.abs
@@ -66,6 +67,7 @@ class ToolsHubActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
         usageTracker = ToolUsageTracker.getInstance(this)
         colorTextPrimary = ContextCompat.getColor(this, R.color.hub_tab_active_text)
         colorTextSecondary = ContextCompat.getColor(this, R.color.hub_card_subtitle)
@@ -112,7 +114,7 @@ class ToolsHubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        ScreenWakeHelper.apply(this)
         updateGridSpanFromContainer()
         refreshToolsList()
     }

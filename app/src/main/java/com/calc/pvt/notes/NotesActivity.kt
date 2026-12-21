@@ -24,7 +24,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.calc.pvt.R
+import com.calc.pvt.core.HapticEngine
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityNotesBinding
 import com.calc.pvt.databinding.DialogVaultLockConfigBinding
@@ -76,6 +78,7 @@ class NotesActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
         repository = NotesRepository.getInstance(this)
 
         if (savedInstanceState != null) {
@@ -110,7 +113,7 @@ class NotesActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         isStateSaved = false
-        UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        ScreenWakeHelper.apply(this)
         updateLockIcon()
 
         if (!repository.isLockEnabled) {
@@ -384,6 +387,7 @@ class NotesActivity : AppCompatActivity() {
         val attemptUnlock = {
             val pinChars = dlgBinding.etUnlockPin.text?.toString()?.toCharArray() ?: CharArray(0)
             if (pinChars.size < NotesRepository.MIN_PIN_LENGTH) {
+                HapticEngine.reject(dlgBinding.btnPinConfirm)
                 dlgBinding.tvUnlockError.text = "Enter your 4–8 digit PIN"
                 dlgBinding.tvUnlockError.visibility = View.VISIBLE
             } else {
@@ -393,11 +397,13 @@ class NotesActivity : AppCompatActivity() {
                     if (!canShowWindowUi() || !dialog.isShowing) return@verifyPinAsync
                     dlgBinding.btnPinConfirm.isEnabled = true
                     if (verified) {
+                        HapticEngine.confirm(dlgBinding.btnPinConfirm)
                         isUnlocked = true
                         dismissActiveDialog()
                         renderVaultVisibility()
                         loadAndRenderNotes()
                     } else {
+                        HapticEngine.reject(dlgBinding.btnPinConfirm)
                         dlgBinding.tvUnlockError.text = "Incorrect PIN"
                         dlgBinding.tvUnlockError.visibility = View.VISIBLE
                         dlgBinding.etUnlockPin.setText("")

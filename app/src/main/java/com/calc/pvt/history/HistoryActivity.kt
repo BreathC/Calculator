@@ -25,7 +25,9 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.calc.pvt.R
+import com.calc.pvt.core.HapticEngine
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityHistoryBinding
 import com.calc.pvt.databinding.DialogObsidianConfirmBinding
@@ -70,6 +72,7 @@ class HistoryActivity : AppCompatActivity() {
 
         repository = HistoryRepository.getInstance(this)
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
 
         UiUtils.applySystemBarInsets(binding.rootHistoryCanvas, includeIme = true)
 
@@ -95,7 +98,7 @@ class HistoryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        ScreenWakeHelper.apply(this)
         historyAdapter.setIndianGrouping(prefs.indianGrouping)
         refreshHistoryList()
     }
@@ -338,7 +341,7 @@ class HistoryActivity : AppCompatActivity() {
             dialog.dismiss()
         }
         dialogBinding.btnDialogConfirm.setOnClickListener {
-            UiUtils.performConfirmHaptic(it)
+            HapticEngine.clearDelete(it)
             dialog.dismiss()
             pendingUndoRecord = null
             mainHandler.removeCallbacks(hideUndoRunnable)

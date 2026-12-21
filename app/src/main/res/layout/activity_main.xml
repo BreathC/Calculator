@@ -23,23 +23,49 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/tvAppTitle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
+            <LinearLayout
+                android:id="@+id/headerUndoRedoPill"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
                 android:layout_marginStart="3dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="start|center_vertical"
-                android:includeFontPadding="false"
-                android:letterSpacing="-0.015"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:text="@string/app_name"
-                android:textColor="@color/hub_tab_active_text"
-                android:textSize="20sp" />
+                android:background="@drawable/bg_undo_redo_pill"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="2dp">
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/btnUndo"
+                    android:layout_width="38dp"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_undo_redo_btn"
+                    android:contentDescription="@string/cd_undo"
+                    android:enabled="false"
+                    android:padding="8dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_undo" />
+
+                <View
+                    android:id="@+id/dividerUndoRedo"
+                    android:layout_width="1dp"
+                    android:layout_height="14dp"
+                    android:background="@color/undo_redo_divider" />
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/btnRedo"
+                    android:layout_width="38dp"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_undo_redo_btn"
+                    android:contentDescription="@string/cd_redo"
+                    android:enabled="false"
+                    android:padding="8dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_redo" />
+            </LinearLayout>
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/btnToolsHub"
@@ -92,12 +118,12 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="4dp"
                 android:ellipsize="end"
-                android:gravity="end|top"
+                android:gravity="start|top"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:singleLine="true"
                 android:text=" "
-                android:textAlignment="viewEnd"
+                android:textAlignment="viewStart"
                 android:textColor="@color/text_last_calc"
                 android:textSize="12.5sp"
                 android:visibility="invisible" />
@@ -105,7 +131,8 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="1" />
+                android:layout_weight="1"
+                android:minHeight="6dp" />
 
             <HorizontalScrollView
                 android:id="@+id/hsvExpression"

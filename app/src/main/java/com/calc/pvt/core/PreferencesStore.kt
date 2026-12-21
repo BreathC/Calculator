@@ -70,6 +70,14 @@ class PreferencesStore internal constructor(private val prefs: SharedPreferences
         get() = prefs.getString(KEY_LAST_CALC_RESULT, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_CALC_RESULT, value).apply()
 
+    fun registerChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     companion object {
         private const val PREFS_NAME = "calculator_prefs"
 

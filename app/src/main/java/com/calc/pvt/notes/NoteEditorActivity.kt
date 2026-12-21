@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.TextViewCompat
 import com.calc.pvt.R
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityNoteEditorBinding
 import com.calc.pvt.databinding.DialogObsidianConfirmBinding
@@ -73,6 +74,7 @@ class NoteEditorActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
         repository = NotesRepository.getInstance(this)
 
         UiUtils.applySystemBarInsets(binding.rootEditorCanvas, includeIme = true)
@@ -101,7 +103,7 @@ class NoteEditorActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         isStateSaved = false
-        UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        ScreenWakeHelper.apply(this)
         refreshLastCalcDock()
     }
 

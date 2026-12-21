@@ -14,7 +14,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.calc.pvt.MainActivity
 import com.calc.pvt.R
+import com.calc.pvt.core.HapticEngine
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.DialogProcessTextBinding
 import com.calc.pvt.engine.AngleMode
@@ -47,6 +49,7 @@ class ProcessTextActivity : AppCompatActivity() {
         configureFloatingWindow()
 
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
         binding.btnProcessCopy.background = NeuDrawable.createFunctionKey(this, cornerRadiusDp = 12f)
         binding.btnProcessOpenApp.background = NeuDrawable.createEqualsKey(this, cornerRadiusDp = 12f)
 
@@ -62,12 +65,13 @@ class ProcessTextActivity : AppCompatActivity() {
 
         binding.btnProcessCopy.setOnClickListener {
             if (resultToCopy.isEmpty()) {
+                HapticEngine.reject(it)
                 Toast.makeText(this, getString(R.string.msg_nothing_to_copy), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), resultToCopy))
-            UiUtils.performConfirmHaptic(it)
+            HapticEngine.confirm(it)
             Toast.makeText(this, getString(R.string.msg_copied), Toast.LENGTH_SHORT).show()
             finish()
         }
@@ -85,6 +89,11 @@ class ProcessTextActivity : AppCompatActivity() {
             startActivity(openIntent)
             finish()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ScreenWakeHelper.apply(this)
     }
 
     private fun configureFloatingWindow() {

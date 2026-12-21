@@ -147,5 +147,7 @@ class FloatingOverlayBoundsCalculatorTest {
         assertTrue(large.sliderThumbSizePx >= small.sliderThumbSizePx)
         assertTrue(large.backspaceWidthPx > large.copyBtnWidthPx)
         assertTrue(large.opacityTextSp in 9.0f..10.0f)
+        assertTrue(large.lastCalcTextSp in 9.0f..11.0f)
+        assertTrue(large.lastCalcTextSp >= small.lastCalcTextSp)
     }
 }

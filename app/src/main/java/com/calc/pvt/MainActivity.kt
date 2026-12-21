@@ -8,6 +8,7 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
@@ -26,7 +27,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
+import com.calc.pvt.core.HapticEngine
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityMainBinding
 import com.calc.pvt.engine.AngleMode
@@ -34,6 +38,7 @@ import com.calc.pvt.engine.BrandSignatureHelper
 import com.calc.pvt.engine.CalculatorEngine
 import com.calc.pvt.engine.EvalResult
 import com.calc.pvt.engine.ExpressionEditor
+import com.calc.pvt.engine.ExpressionHistoryStack
 import com.calc.pvt.engine.ExpressionInputSanitizer
 import com.calc.pvt.engine.HardwareKeyboardMapper
 import com.calc.pvt.engine.MemoryStateMachine
@@ -110,16 +115,21 @@ class MainActivity : AppCompatActivity() {
     private var isBackspaceHeld: Boolean = false
     private var isBackspaceTouchActive: Boolean = false
 
+    private val undoHistoryStack = ExpressionHistoryStack()
+
     private var colorTextPrimary: Int = 0
     private var colorTextSecondary: Int = 0
     private var colorMemoryInactive: Int = 0
     private var colorMemoryDisabled: Int = 0
+    private var colorUndoRedoEnabled: Int = 0
+    private var colorUndoRedoDisabled: Int = 0
     private var colorBackspaceNormal: Int = 0
     private var colorAccentEquals: Int = 0
     private var colorDangerCrimson: Int = 0
 
     private var lastResponsiveMetrics: ResponsiveMetrics? = null
     private var lastWideZeroWidthPx: Int = -1
+    private var lastAppliedUndoCornerDp: Float = -1f
 
     private lateinit var invInactiveDrawable: NeuDrawable
     private lateinit var invActiveDrawable: NeuDrawable
@@ -186,6 +196,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
         prefs.normalizeLegacyMemoryState()
         historyRepository = HistoryRepository.getInstance(this)
         onBackPressedDispatcher.addCallback(this, scientificBackCallback)
@@ -205,6 +216,7 @@ class MainActivity : AppCompatActivity() {
         setupResponsiveListeners()
 
         updateMemoryButtonsState()
+        updateUndoRedoButtonsState()
         renderLastCalculationBanner()
         applyResponsiveWindowMetrics(force = true)
         applyScientificTrayState(animate = false)
@@ -236,7 +248,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        ScreenWakeHelper.apply(this)
         applyResponsiveWindowMetrics(force = true)
         updateMemoryButtonsState()
         if (historyRepository.size() == 0 && lastCalculationText.isNotEmpty()) {
@@ -298,6 +310,10 @@ class MainActivity : AppCompatActivity() {
         outState.putBoolean(STATE_SIGNATURE_SHOWN, isSignatureShown)
         outState.putBoolean(STATE_JUST_COMMITTED, justCommittedResult)
         outState.putBoolean(STATE_LAST_ACTION_WAS_MR, lastActionWasMemoryRecall)
+        outState.putStringArrayList(STATE_UNDO_EXPRS, ArrayList(undoHistoryStack.exportUndoExpressions()))
+        outState.putBooleanArray(STATE_UNDO_COMMITS, undoHistoryStack.exportUndoCommitted())
+        outState.putStringArrayList(STATE_REDO_EXPRS, ArrayList(undoHistoryStack.exportRedoExpressions()))
+        outState.putBooleanArray(STATE_REDO_COMMITS, undoHistoryStack.exportRedoCommitted())
     }
 
     private fun cacheThemeColors() {
@@ -305,6 +321,8 @@ class MainActivity : AppCompatActivity() {
         colorTextSecondary = ContextCompat.getColor(this, R.color.text_secondary)
         colorMemoryInactive = ContextCompat.getColor(this, R.color.memory_text_inactive)
         colorMemoryDisabled = ContextCompat.getColor(this, R.color.memory_text_disabled)
+        colorUndoRedoEnabled = ContextCompat.getColor(this, R.color.undo_redo_enabled)
+        colorUndoRedoDisabled = ContextCompat.getColor(this, R.color.undo_redo_disabled)
         colorBackspaceNormal = ContextCompat.getColor(this, R.color.backspace_normal)
         colorAccentEquals = ContextCompat.getColor(this, R.color.accent_equals)
         colorDangerCrimson = ContextCompat.getColor(this, R.color.danger_crimson)
@@ -358,6 +376,12 @@ class MainActivity : AppCompatActivity() {
         isSignatureShown = savedInstanceState.getBoolean(STATE_SIGNATURE_SHOWN, false)
         justCommittedResult = savedInstanceState.getBoolean(STATE_JUST_COMMITTED, false)
         lastActionWasMemoryRecall = savedInstanceState.getBoolean(STATE_LAST_ACTION_WAS_MR, false)
+        undoHistoryStack.restore(
+            undoExpressions = savedInstanceState.getStringArrayList(STATE_UNDO_EXPRS).orEmpty(),
+            undoCommitted = savedInstanceState.getBooleanArray(STATE_UNDO_COMMITS),
+            redoExpressions = savedInstanceState.getStringArrayList(STATE_REDO_EXPRS).orEmpty(),
+            redoCommitted = savedInstanceState.getBooleanArray(STATE_REDO_COMMITS)
+        )
     }
 
     private fun setupResponsiveListeners() {
@@ -437,15 +461,41 @@ class MainActivity : AppCompatActivity() {
         val padBottom = UiUtils.dpToPx(this, metrics.containerPaddingBottomDp)
         binding.mainVerticalLayout.setPadding(padH, 0, padH, padBottom)
 
-        // Top Bar (top-left "Calculator" title aligned with display basin + right-aligned Tools & 3-dot)
+        // Top Bar (top-left Undo/Redo pill aligned with display basin + right-aligned Tools & 3-dot)
         val topBarH = UiUtils.dpToPx(this, metrics.topBarHeightDp)
         binding.topActionBar.layoutParams = binding.topActionBar.layoutParams.apply { height = topBarH }
         val dispMarginH = UiUtils.dpToPx(this, metrics.displayMarginHDp)
-        binding.tvAppTitle.includeFontPadding = false
-        binding.tvAppTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.appTitleTextSp)
-        (binding.tvAppTitle.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+        val undoPillH = UiUtils.dpToPx(this, metrics.undoRedoPillHeightDp)
+        val undoBtnW = UiUtils.dpToPx(this, metrics.undoRedoButtonWidthDp)
+        val undoIconPx = UiUtils.dpToPx(this, metrics.undoRedoIconSizeDp)
+        val undoPillPadPx = UiUtils.dpToPx(this, 2f)
+        val undoInnerH = (undoPillH - undoPillPadPx * 2).coerceAtLeast(1)
+        val undoPadH = ((undoBtnW - undoIconPx) / 2).coerceAtLeast(1)
+        val undoPadV = ((undoInnerH - undoIconPx) / 2).coerceAtLeast(1)
+        val undoDividerH = UiUtils.dpToPx(this, if (metrics.undoRedoPillHeightDp >= 35f) 14f else 12f)
+        if (lastAppliedUndoCornerDp != metrics.undoRedoCornerRadiusDp) {
+            lastAppliedUndoCornerDp = metrics.undoRedoCornerRadiusDp
+            binding.headerUndoRedoPill.setBackgroundResource(
+                if (metrics.undoRedoCornerRadiusDp >= 17f) R.drawable.bg_undo_redo_pill
+                else R.drawable.bg_undo_redo_pill_compact
+            )
+        }
+        (binding.headerUndoRedoPill.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.height = undoPillH
             lp.marginStart = dispMarginH
-            binding.tvAppTitle.layoutParams = lp
+            binding.headerUndoRedoPill.layoutParams = lp
+        }
+        binding.headerUndoRedoPill.setPadding(undoPillPadPx, undoPillPadPx, undoPillPadPx, undoPillPadPx)
+        listOf(binding.btnUndo, binding.btnRedo).forEach { btn ->
+            (btn.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.width = undoBtnW
+                btn.layoutParams = lp
+            }
+            btn.setPadding(undoPadH, undoPadV, undoPadH, undoPadV)
+        }
+        (binding.dividerUndoRedo.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.height = undoDividerH
+            binding.dividerUndoRedo.layoutParams = lp
         }
         val topIconPadV = UiUtils.dpToPx(this, metrics.topBarIconPaddingDp)
         val topTouchW = UiUtils.dpToPx(this, metrics.topBarButtonWidthDp)
@@ -690,12 +740,18 @@ class MainActivity : AppCompatActivity() {
             }
         )
 
-        attachTactileFeedback(binding.btnToolsHub)
+        attachTactileFeedback(binding.btnUndo, HapticEngine.HapticAction.OPERATOR)
+        binding.btnUndo.setOnClickListener { performUndo() }
+
+        attachTactileFeedback(binding.btnRedo, HapticEngine.HapticAction.OPERATOR)
+        binding.btnRedo.setOnClickListener { performRedo() }
+
+        attachTactileFeedback(binding.btnToolsHub, HapticEngine.HapticAction.OPERATOR)
         binding.btnToolsHub.setOnClickListener {
             startActivity(Intent(this, ToolsHubActivity::class.java))
         }
 
-        attachTactileFeedback(binding.btnOverflowMenu)
+        attachTactileFeedback(binding.btnOverflowMenu, HapticEngine.HapticAction.OPERATOR)
         binding.btnOverflowMenu.setOnClickListener { anchor ->
             overflowMenu.show(anchor)
         }
@@ -704,26 +760,26 @@ class MainActivity : AppCompatActivity() {
             if (lastCalculationText.isEmpty() || lastCalculationResultText.isEmpty()) return@setOnClickListener
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.setPrimaryClip(ClipData.newPlainText("Last Result", lastCalculationResultText))
-            UiUtils.performConfirmHaptic(view)
+            HapticEngine.confirm(view)
             showSnackbar(getString(R.string.msg_copied))
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setupUtilityAndMemoryBar() {
-        attachTactileFeedback(binding.btnMc)
+        attachTactileFeedback(binding.btnMc, HapticEngine.HapticAction.CLEAR_DELETE)
         binding.btnMc.setOnClickListener { clearMemory() }
 
-        attachTactileFeedback(binding.btnMr)
+        attachTactileFeedback(binding.btnMr, HapticEngine.HapticAction.OPERATOR)
         binding.btnMr.setOnClickListener { recallMemory() }
 
-        attachTactileFeedback(binding.btnMPlus, performHapticOnDown = false)
+        attachTactileFeedback(binding.btnMPlus, HapticEngine.HapticAction.OPERATOR, performHapticOnDown = false)
         binding.btnMPlus.setOnClickListener { mutateMemory(add = true) }
 
-        attachTactileFeedback(binding.btnMMinus, performHapticOnDown = false)
+        attachTactileFeedback(binding.btnMMinus, HapticEngine.HapticAction.OPERATOR, performHapticOnDown = false)
         binding.btnMMinus.setOnClickListener { mutateMemory(add = false) }
 
-        attachTactileFeedback(binding.btnCopy)
+        attachTactileFeedback(binding.btnCopy, HapticEngine.HapticAction.CONFIRM)
         binding.btnCopy.setOnClickListener { copyResultToClipboard() }
 
         binding.btnBackspace.setImageDrawable(
@@ -754,7 +810,7 @@ class MainActivity : AppCompatActivity() {
                     isBackspaceHeld = true
                     view.isPressed = true
                     animatePressDown(view)
-                    UiUtils.performHaptic(view)
+                    HapticEngine.clearDelete(view)
                     performBackspaceStep(fromRepeat = false)
                     mainHandler.removeCallbacks(backspaceRepeatRunnable)
                     mainHandler.postDelayed(backspaceRepeatRunnable, BACKSPACE_INITIAL_DELAY_MS)
@@ -794,11 +850,11 @@ class MainActivity : AppCompatActivity() {
             binding.btn9 to "9"
         )
         digitMap.forEach { (view, digit) ->
-            attachTactileFeedback(view)
+            attachTactileFeedback(view, HapticEngine.HapticAction.DIGIT)
             view.setOnClickListener { onDigitPressed(digit) }
         }
 
-        attachTactileFeedback(binding.btnDot)
+        attachTactileFeedback(binding.btnDot, HapticEngine.HapticAction.DIGIT)
         binding.btnDot.setOnClickListener { onDecimalPressed() }
 
         val operatorMap = mapOf(
@@ -808,17 +864,17 @@ class MainActivity : AppCompatActivity() {
             binding.btnDiv to "÷"
         )
         operatorMap.forEach { (view, op) ->
-            attachTactileFeedback(view)
+            attachTactileFeedback(view, HapticEngine.HapticAction.OPERATOR)
             view.setOnClickListener { onOperatorPressed(op) }
         }
 
-        attachTactileFeedback(binding.btnPercent)
+        attachTactileFeedback(binding.btnPercent, HapticEngine.HapticAction.OPERATOR)
         binding.btnPercent.setOnClickListener { onPercentPressed() }
 
-        attachTactileFeedback(binding.btnAc)
+        attachTactileFeedback(binding.btnAc, HapticEngine.HapticAction.CLEAR_DELETE)
         binding.btnAc.setOnClickListener { onAllClearPressed() }
 
-        attachTactileFeedback(binding.btnSciToggle)
+        attachTactileFeedback(binding.btnSciToggle, HapticEngine.HapticAction.OPERATOR)
         binding.btnSciToggle.setOnClickListener {
             if (isWideLandscapeActive) {
                 showSnackbar(getString(R.string.msg_wide_sci_active))
@@ -827,12 +883,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        attachTactileFeedback(binding.btnEquals)
+        attachTactileFeedback(binding.btnEquals, HapticEngine.HapticAction.CONFIRM)
         binding.btnEquals.setOnClickListener { onEqualsPressed() }
     }
 
     private fun setupScientificKeypadListeners() {
-        attachTactileFeedback(binding.btnDegRad)
+        attachTactileFeedback(binding.btnDegRad, HapticEngine.HapticAction.OPERATOR)
         binding.btnDegRad.setOnClickListener {
             angleMode = if (angleMode == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
             updateAngleModeUi()
@@ -841,68 +897,68 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        attachTactileFeedback(binding.btnInv)
+        attachTactileFeedback(binding.btnInv, HapticEngine.HapticAction.OPERATOR)
         binding.btnInv.setOnClickListener {
             isInvMode = !isInvMode
             updateInvModeUi()
         }
 
-        attachTactileFeedback(binding.btnSin)
+        attachTactileFeedback(binding.btnSin, HapticEngine.HapticAction.OPERATOR)
         binding.btnSin.setOnClickListener {
             onScientificFunctionPressed(if (isInvMode) "asin(" else "sin(")
         }
 
-        attachTactileFeedback(binding.btnCos)
+        attachTactileFeedback(binding.btnCos, HapticEngine.HapticAction.OPERATOR)
         binding.btnCos.setOnClickListener {
             onScientificFunctionPressed(if (isInvMode) "acos(" else "cos(")
         }
 
-        attachTactileFeedback(binding.btnTan)
+        attachTactileFeedback(binding.btnTan, HapticEngine.HapticAction.OPERATOR)
         binding.btnTan.setOnClickListener {
             onScientificFunctionPressed(if (isInvMode) "atan(" else "tan(")
         }
 
-        attachTactileFeedback(binding.btnLn)
+        attachTactileFeedback(binding.btnLn, HapticEngine.HapticAction.OPERATOR)
         binding.btnLn.setOnClickListener {
             onScientificFunctionPressed(if (isInvMode) "e^(" else "ln(")
         }
 
-        attachTactileFeedback(binding.btnLog)
+        attachTactileFeedback(binding.btnLog, HapticEngine.HapticAction.OPERATOR)
         binding.btnLog.setOnClickListener {
             onScientificFunctionPressed(if (isInvMode) "10^(" else "log(")
         }
 
-        attachTactileFeedback(binding.btnReciprocal)
+        attachTactileFeedback(binding.btnReciprocal, HapticEngine.HapticAction.OPERATOR)
         binding.btnReciprocal.setOnClickListener {
             onScientificFunctionPressed(if (isInvMode) "abs(" else "inv(")
         }
 
-        attachTactileFeedback(binding.btnPow2)
+        attachTactileFeedback(binding.btnPow2, HapticEngine.HapticAction.OPERATOR)
         binding.btnPow2.setOnClickListener {
             onPostfixPressed(if (isInvMode) "³" else "²")
         }
 
-        attachTactileFeedback(binding.btnSqrt)
+        attachTactileFeedback(binding.btnSqrt, HapticEngine.HapticAction.OPERATOR)
         binding.btnSqrt.setOnClickListener {
             onScientificFunctionPressed(if (isInvMode) "∛(" else "√(")
         }
 
-        attachTactileFeedback(binding.btnLParen)
+        attachTactileFeedback(binding.btnLParen, HapticEngine.HapticAction.OPERATOR)
         binding.btnLParen.setOnClickListener { onOpenParenPressed() }
 
-        attachTactileFeedback(binding.btnRParen)
+        attachTactileFeedback(binding.btnRParen, HapticEngine.HapticAction.OPERATOR)
         binding.btnRParen.setOnClickListener { onCloseParenPressed() }
 
-        attachTactileFeedback(binding.btnPowY)
+        attachTactileFeedback(binding.btnPowY, HapticEngine.HapticAction.OPERATOR)
         binding.btnPowY.setOnClickListener { onPowerYPressed() }
 
-        attachTactileFeedback(binding.btnPi)
+        attachTactileFeedback(binding.btnPi, HapticEngine.HapticAction.OPERATOR)
         binding.btnPi.setOnClickListener { onConstantPressed("π") }
 
-        attachTactileFeedback(binding.btnEuler)
+        attachTactileFeedback(binding.btnEuler, HapticEngine.HapticAction.OPERATOR)
         binding.btnEuler.setOnClickListener { onConstantPressed("e") }
 
-        attachTactileFeedback(binding.btnFactorial)
+        attachTactileFeedback(binding.btnFactorial, HapticEngine.HapticAction.OPERATOR)
         binding.btnFactorial.setOnClickListener { onPostfixPressed("!") }
     }
 
@@ -977,14 +1033,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun attachTactileFeedback(view: View, performHapticOnDown: Boolean = true) {
+    private fun attachTactileFeedback(
+        view: View,
+        hapticAction: HapticEngine.HapticAction = HapticEngine.HapticAction.DIGIT,
+        performHapticOnDown: Boolean = true
+    ) {
         view.setOnTouchListener { v, event ->
             if (!v.isEnabled) return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     animatePressDown(v)
                     if (performHapticOnDown) {
-                        UiUtils.performHaptic(v)
+                        HapticEngine.dispatch(v, hapticAction)
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -993,6 +1053,64 @@ class MainActivity : AppCompatActivity() {
             }
             false
         }
+    }
+
+    private inline fun applyExpressionMutation(block: () -> Unit) {
+        val before = ExpressionHistoryStack.Snapshot(rawExpression, justCommittedResult)
+        block()
+        val after = ExpressionHistoryStack.Snapshot(rawExpression, justCommittedResult)
+        undoHistoryStack.recordTransition(before, after)
+        updateUndoRedoButtonsState()
+    }
+
+    private fun performUndo() {
+        val current = ExpressionHistoryStack.Snapshot(rawExpression, justCommittedResult)
+        val restored = undoHistoryStack.undo(current) ?: return
+        applyRestoredHistorySnapshot(restored)
+    }
+
+    private fun performRedo() {
+        val current = ExpressionHistoryStack.Snapshot(rawExpression, justCommittedResult)
+        val restored = undoHistoryStack.redo(current) ?: return
+        applyRestoredHistorySnapshot(restored)
+    }
+
+    private fun applyRestoredHistorySnapshot(snapshot: ExpressionHistoryStack.Snapshot) {
+        cancelBackspaceRepeat()
+        rawExpression = snapshot.expression
+        justCommittedResult = snapshot.justCommittedResult
+        lastActionWasMemoryRecall = false
+        isSignatureShown = false
+        if (rawExpression.isEmpty() || justCommittedResult) {
+            lastPreviewText = ""
+            lastPreviewRawResult = ""
+            previewColorMode = PREVIEW_NORMAL
+        }
+        updateUndoRedoButtonsState()
+        renderExpressionAndPreview(evaluatePreview = rawExpression.isNotEmpty() && !justCommittedResult)
+    }
+
+    private fun updateUndoRedoButtonsState() {
+        val undoEnabled = undoHistoryStack.canUndo
+        val redoEnabled = undoHistoryStack.canRedo
+
+        binding.btnUndo.isEnabled = undoEnabled
+        binding.btnUndo.isClickable = undoEnabled
+        binding.btnUndo.isFocusable = undoEnabled
+        binding.btnUndo.alpha = if (undoEnabled) 1.0f else 0.40f
+        ImageViewCompat.setImageTintList(
+            binding.btnUndo,
+            ColorStateList.valueOf(if (undoEnabled) colorUndoRedoEnabled else colorUndoRedoDisabled)
+        )
+
+        binding.btnRedo.isEnabled = redoEnabled
+        binding.btnRedo.isClickable = redoEnabled
+        binding.btnRedo.isFocusable = redoEnabled
+        binding.btnRedo.alpha = if (redoEnabled) 1.0f else 0.40f
+        ImageViewCompat.setImageTintList(
+            binding.btnRedo,
+            ColorStateList.valueOf(if (redoEnabled) colorUndoRedoEnabled else colorUndoRedoDisabled)
+        )
     }
 
     private fun animatePressDown(view: View) {
@@ -1032,80 +1150,100 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onDigitPressed(digit: String) {
-        rawExpression = ExpressionEditor.appendDigit(rawExpression, digit, justCommittedResult)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendDigit(rawExpression, digit, justCommittedResult)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun onDecimalPressed() {
-        rawExpression = ExpressionEditor.appendDecimal(rawExpression, justCommittedResult)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendDecimal(rawExpression, justCommittedResult)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun onOperatorPressed(op: String) {
-        rawExpression = ExpressionEditor.appendOperator(rawExpression, op)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendOperator(rawExpression, op)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun onPercentPressed() {
-        rawExpression = ExpressionEditor.appendPercent(rawExpression)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendPercent(rawExpression)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun onPostfixPressed(postfix: String) {
-        rawExpression = ExpressionEditor.appendPostfix(rawExpression, postfix)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendPostfix(rawExpression, postfix)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun onPowerYPressed() {
-        rawExpression = ExpressionEditor.appendPowerY(rawExpression)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendPowerY(rawExpression)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun onScientificFunctionPressed(fnToken: String) {
-        rawExpression = ExpressionEditor.appendFunction(rawExpression, fnToken, justCommittedResult)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendFunction(rawExpression, fnToken, justCommittedResult)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun onConstantPressed(constant: String) {
-        rawExpression = ExpressionEditor.appendConstant(rawExpression, constant, justCommittedResult)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendConstant(rawExpression, constant, justCommittedResult)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun onOpenParenPressed() {
-        rawExpression = ExpressionEditor.appendOpenParen(rawExpression, justCommittedResult)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendOpenParen(rawExpression, justCommittedResult)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
     }
 
     private fun onCloseParenPressed() {
-        rawExpression = ExpressionEditor.appendCloseParen(rawExpression)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.appendCloseParen(rawExpression)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
@@ -1114,11 +1252,13 @@ class MainActivity : AppCompatActivity() {
     private fun onAllClearPressed() {
         flushPendingAutoSaveDraft()
         activeDraftHistoryId = null
-        rawExpression = ""
+        applyExpressionMutation {
+            rawExpression = ""
+            justCommittedResult = false
+        }
         lastPreviewText = ""
         lastPreviewRawResult = ""
         previewColorMode = PREVIEW_NORMAL
-        justCommittedResult = false
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = false)
@@ -1130,10 +1270,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (fromRepeat) {
-            UiUtils.performHaptic(binding.btnBackspace)
+            HapticEngine.clearDelete(binding.btnBackspace)
         }
-        rawExpression = ExpressionEditor.backspace(rawExpression)
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = ExpressionEditor.backspace(rawExpression)
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
@@ -1185,15 +1327,18 @@ class MainActivity : AppCompatActivity() {
                 lastCalculationText = formatPrevResultLabel(formattedForPrefs).orEmpty()
                 renderLastCalculationBanner()
 
-                rawExpression = canonical
+                applyExpressionMutation {
+                    rawExpression = canonical
+                    justCommittedResult = true
+                }
                 lastPreviewText = ""
                 lastPreviewRawResult = ""
                 previewColorMode = PREVIEW_NORMAL
-                justCommittedResult = true
                 isSignatureShown = false
                 renderExpressionAndPreview(evaluatePreview = false)
             }
             is EvalResult.Error -> {
+                HapticEngine.reject(binding.btnEquals)
                 lastPreviewText = result.message
                 lastPreviewRawResult = ""
                 previewColorMode = PREVIEW_ERROR
@@ -1426,8 +1571,10 @@ class MainActivity : AppCompatActivity() {
         ) {
             MemoryStateMachine.RecallResult.Ignored -> Unit
             is MemoryStateMachine.RecallResult.Applied -> {
-                rawExpression = res.newExpression
-                justCommittedResult = res.justCommittedResult
+                applyExpressionMutation {
+                    rawExpression = res.newExpression
+                    justCommittedResult = res.justCommittedResult
+                }
                 lastActionWasMemoryRecall = res.lastActionWasMemoryRecall
                 isSignatureShown = false
                 renderExpressionAndPreview(evaluatePreview = true)
@@ -1445,7 +1592,7 @@ class MainActivity : AppCompatActivity() {
             MemoryStateMachine.applyMemorySubtract(prefs, operand)
         }
         if (updated) {
-            UiUtils.performHaptic(if (add) binding.btnMPlus else binding.btnMMinus)
+            HapticEngine.action(if (add) binding.btnMPlus else binding.btnMMinus)
             updateMemoryButtonsState()
         }
     }
@@ -1506,7 +1653,7 @@ class MainActivity : AppCompatActivity() {
 
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("Calculator Result", textToCopy))
-        UiUtils.performConfirmHaptic(binding.btnCopy)
+        HapticEngine.confirm(binding.btnCopy)
         showSnackbar(getString(R.string.msg_copied))
     }
 
@@ -1520,12 +1667,15 @@ class MainActivity : AppCompatActivity() {
         }
         val sanitized = ExpressionInputSanitizer.sanitize(rawClip)
         if (sanitized.isEmpty()) {
+            HapticEngine.reject(binding.displayBasin)
             showSnackbar(getString(R.string.msg_clipboard_empty))
             return
         }
 
-        rawExpression = sanitized
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = sanitized
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
@@ -1535,17 +1685,19 @@ class MainActivity : AppCompatActivity() {
     private fun injectHistorySelection(rawResult: String, operator: String?) {
         val normalizedResult = rawResult.replace('-', '−')
         val payload = if (operator.isNullOrEmpty()) normalizedResult else "$normalizedResult$operator"
-        rawExpression = if (justCommittedResult || rawExpression.isEmpty()) {
-            payload
-        } else {
-            val last = rawExpression.last()
-            if (last == '+' || last == '−' || last == '×' || last == '÷' || last == '^' || last == '(' || last == '|') {
-                rawExpression + payload
+        applyExpressionMutation {
+            rawExpression = if (justCommittedResult || rawExpression.isEmpty()) {
+                payload
             } else {
-                "$rawExpression×$payload"
+                val last = rawExpression.last()
+                if (last == '+' || last == '−' || last == '×' || last == '÷' || last == '^' || last == '(' || last == '|') {
+                    rawExpression + payload
+                } else {
+                    "$rawExpression×$payload"
+                }
             }
+            justCommittedResult = false
         }
-        justCommittedResult = false
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         renderExpressionAndPreview(evaluatePreview = true)
@@ -1598,8 +1750,10 @@ class MainActivity : AppCompatActivity() {
         sourceIntent.removeExtra(FloatingOverlayService.EXTRA_EXPANDED_SCI_MODE)
         sourceIntent.removeExtra(FloatingOverlayService.EXTRA_EXPANDED_ANGLE_MODE)
 
-        rawExpression = expr
-        justCommittedResult = false
+        applyExpressionMutation {
+            rawExpression = expr
+            justCommittedResult = false
+        }
         lastActionWasMemoryRecall = false
         isSignatureShown = false
         if (!isWideLandscapeActive) {
@@ -1622,7 +1776,7 @@ class MainActivity : AppCompatActivity() {
             if (dragValue.isEmpty()) {
                 false
             } else {
-                UiUtils.performHaptic(view)
+                HapticEngine.action(view)
                 val clip = ClipData.newPlainText("Calculator Result", dragValue)
                 view.startDragAndDrop(
                     clip,
@@ -1661,14 +1815,17 @@ class MainActivity : AppCompatActivity() {
                     val droppedRaw = clip.getItemAt(0).coerceToText(this)?.toString()
                     val sanitized = ExpressionInputSanitizer.sanitize(droppedRaw)
                     if (sanitized.isEmpty()) {
+                        HapticEngine.reject(view)
                         showSnackbar(getString(R.string.msg_clipboard_empty))
                         return@setOnDragListener false
                     }
-                    rawExpression = sanitized
-                    justCommittedResult = false
+                    applyExpressionMutation {
+                        rawExpression = sanitized
+                        justCommittedResult = false
+                    }
                     lastActionWasMemoryRecall = false
                     isSignatureShown = false
-                    UiUtils.performConfirmHaptic(view)
+                    HapticEngine.confirm(view)
                     renderExpressionAndPreview(evaluatePreview = true)
                     true
                 }
@@ -1814,6 +1971,10 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_SIGNATURE_SHOWN = "state_signature_shown"
         private const val STATE_JUST_COMMITTED = "state_just_committed"
         private const val STATE_LAST_ACTION_WAS_MR = "state_last_action_was_mr"
+        private const val STATE_UNDO_EXPRS = "state_undo_exprs"
+        private const val STATE_UNDO_COMMITS = "state_undo_commits"
+        private const val STATE_REDO_EXPRS = "state_redo_exprs"
+        private const val STATE_REDO_COMMITS = "state_redo_commits"
 
         const val ACTION_SHORTCUT_SCIENTIFIC = "com.calc.pvt.ACTION_SHORTCUT_SCIENTIFIC"
         const val ACTION_SHORTCUT_CONVERTER = "com.calc.pvt.ACTION_SHORTCUT_CONVERTER"

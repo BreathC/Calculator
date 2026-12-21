@@ -2,11 +2,9 @@ package com.calc.pvt.core
 
 import android.app.Activity
 import android.content.Context
-import android.os.Build
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -31,20 +29,17 @@ object UiUtils {
 
     fun performHaptic(
         view: View,
-        feedbackConstant: Int = HapticFeedbackConstants.KEYBOARD_TAP
+        feedbackConstant: Int = HapticFeedbackConstants.CONTEXT_CLICK
     ) {
-        if (PreferencesStore.getInstance(view.context).hapticsEnabled) {
-            view.performHapticFeedback(feedbackConstant)
+        when (feedbackConstant) {
+            HapticFeedbackConstants.CLOCK_TICK -> HapticEngine.tick(view)
+            HapticFeedbackConstants.VIRTUAL_KEY -> HapticEngine.action(view)
+            else -> HapticEngine.click(view)
         }
     }
 
     fun performConfirmHaptic(view: View) {
-        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            HapticFeedbackConstants.CONFIRM
-        } else {
-            HapticFeedbackConstants.KEYBOARD_TAP
-        }
-        performHaptic(view, constant)
+        HapticEngine.confirm(view)
     }
 
     fun hideIme(view: View) {
@@ -81,11 +76,7 @@ object UiUtils {
 
     fun applyKeepScreenOn(activity: Activity, enabled: Boolean) {
         val window = activity.window ?: return
-        if (enabled) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
+        ScreenWakeHelper.applyToWindow(window, enabled)
     }
 
     /**

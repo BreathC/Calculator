@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.calc.pvt.R
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityUnitConverterBinding
 import com.calc.pvt.databinding.DialogUnitPickerBinding
@@ -117,6 +118,7 @@ class UnitConverterActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
         currencyRepo = CurrencyRateRepository.getInstance(this)
 
         cacheThemeColors()
@@ -150,7 +152,7 @@ class UnitConverterActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        ScreenWakeHelper.apply(this)
         applyResponsiveBounds(force = true)
         recalculate()
     }

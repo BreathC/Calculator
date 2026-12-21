@@ -165,12 +165,15 @@ class ResponsiveMetricsCalculatorTest {
         val t1LargeFont = ResponsiveMetricsCalculator.calculate(412f, 820f, isScientificExpanded = false, systemFontScale = 1.3f)
         assertEquals(12.5f * 1.15f, t1LargeFont.lastCalcTextSp * 1.3f, 0.01f)
 
-        // Final Master Polish 1: "Calculator" header title scales across all 4 tiers + fontScale clamp
-        assertEquals(20f, t1.appTitleTextSp, 0.001f)
-        assertEquals(18f, t2.appTitleTextSp, 0.001f)
-        assertEquals(16.5f, t3.appTitleTextSp, 0.001f)
-        assertEquals(15f, t4.appTitleTextSp, 0.001f)
-        assertEquals(20f * 1.15f, t1LargeFont.appTitleTextSp * 1.3f, 0.01f)
+        // Final UX Polish: Top-left Undo/Redo pill sizing across Tiers 1-4 (36dp T1-2, 32dp T3-4)
+        assertEquals(36f, t1.undoRedoPillHeightDp, 0.001f)
+        assertEquals(38f, t1.undoRedoButtonWidthDp, 0.001f)
+        assertEquals(16f, t1.undoRedoIconSizeDp, 0.001f)
+        assertEquals(36f, t2.undoRedoPillHeightDp, 0.001f)
+        assertEquals(32f, t3.undoRedoPillHeightDp, 0.001f)
+        assertEquals(34f, t3.undoRedoButtonWidthDp, 0.001f)
+        assertEquals(14.5f, t3.undoRedoIconSizeDp, 0.001f)
+        assertEquals(32f, t4.undoRedoPillHeightDp, 0.001f)
 
         // Stepped expression reduction steps down cleanly for 18+ digit expressions
         val shortSp = ResponsiveMetricsCalculator.computeSteppedExpressionTextSp(5, t1)

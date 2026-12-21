@@ -35,6 +35,7 @@ data class OverlayLayoutMetrics(
     val sciToggleCornerRadiusDp: Float,
     val exprTextSp: Float,
     val exprMinTextSp: Float,
+    val lastCalcTextSp: Float,
     val previewTextSp: Float,
     val opacityTextSp: Float,
     val basicTextSp: Float,
@@ -230,6 +231,8 @@ object FloatingOverlayBoundsCalculator {
             .coerceIn(16f, 29f)
         val exprMinTextSp = ((13.5f + 2f * compactFactor) * keyScaleDivisor)
             .coerceIn(11.5f, 16f)
+        val lastCalcTextSp = ((9.8f + 1.2f * compactFactor) * keyScaleDivisor)
+            .coerceIn(9.0f, 11.0f)
         val previewTextSp = ((11.5f + 2.5f * compactFactor) * keyScaleDivisor)
             .coerceIn(10f, 14.5f)
         val opacityTextSp = ((9.3f + 0.7f * compactFactor) * keyScaleDivisor)
@@ -275,6 +278,7 @@ object FloatingOverlayBoundsCalculator {
             sciToggleCornerRadiusDp = sciToggleCornerRadiusDp,
             exprTextSp = exprTextSp,
             exprMinTextSp = exprMinTextSp,
+            lastCalcTextSp = lastCalcTextSp,
             previewTextSp = previewTextSp,
             opacityTextSp = opacityTextSp,
             basicTextSp = basicTextSp,

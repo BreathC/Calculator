@@ -9,7 +9,9 @@ import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
 import androidx.core.widget.TextViewCompat
 import com.calc.pvt.R
+import com.calc.pvt.core.HapticEngine
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivitySettingsBinding
 import kotlin.math.roundToInt
@@ -35,6 +37,7 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
         colorTextPrimary = ContextCompat.getColor(this, R.color.text_primary)
         colorTextSecondary = ContextCompat.getColor(this, R.color.text_secondary)
         colorAccentEquals = ContextCompat.getColor(this, R.color.accent_equals)
@@ -54,7 +57,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        ScreenWakeHelper.apply(this)
         renderAllPreferences()
     }
 
@@ -75,64 +78,75 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun setupControls() {
         binding.rowHaptics.setOnClickListener {
-            prefs.hapticsEnabled = !prefs.hapticsEnabled
-            if (prefs.hapticsEnabled) {
-                UiUtils.performHaptic(it)
+            val enabled = !prefs.hapticsEnabled
+            prefs.hapticsEnabled = enabled
+            if (enabled) {
+                HapticEngine.confirm(it)
             }
             renderHapticsPill()
         }
 
         binding.tabGroupingIntl.setOnClickListener {
-            UiUtils.performHaptic(it)
+            HapticEngine.action(it)
             prefs.indianGrouping = false
             renderGroupingTabs()
         }
         binding.tabGroupingIndian.setOnClickListener {
-            UiUtils.performHaptic(it)
+            HapticEngine.action(it)
             prefs.indianGrouping = true
             renderGroupingTabs()
         }
 
         binding.btnPrecisionMinus.setOnClickListener {
-            UiUtils.performHaptic(it)
             if (prefs.decimalPrecision > PreferencesStore.MIN_PRECISION) {
                 prefs.decimalPrecision -= 1
+                HapticEngine.tick(it)
                 renderPrecision()
+            } else {
+                HapticEngine.reject(it)
             }
         }
         binding.btnPrecisionPlus.setOnClickListener {
-            UiUtils.performHaptic(it)
             if (prefs.decimalPrecision < PreferencesStore.MAX_PRECISION) {
                 prefs.decimalPrecision += 1
+                HapticEngine.tick(it)
                 renderPrecision()
+            } else {
+                HapticEngine.reject(it)
             }
         }
 
         binding.tabAngleDeg.setOnClickListener {
-            UiUtils.performHaptic(it)
+            HapticEngine.action(it)
             prefs.defaultAngleMode = PreferencesStore.ANGLE_DEG
             renderAngleTabs()
         }
         binding.tabAngleRad.setOnClickListener {
-            UiUtils.performHaptic(it)
+            HapticEngine.action(it)
             prefs.defaultAngleMode = PreferencesStore.ANGLE_RAD
             renderAngleTabs()
         }
 
         binding.rowKeepScreenOn.setOnClickListener {
-            UiUtils.performHaptic(it)
             val enabled = !prefs.keepScreenOn
             prefs.keepScreenOn = enabled
-            UiUtils.applyKeepScreenOn(this, enabled)
+            ScreenWakeHelper.apply(this)
+            if (enabled) HapticEngine.confirm(it) else HapticEngine.action(it)
             renderKeepScreenOnPill()
         }
 
+        var lastOpacityHapticStep = (prefs.floatingOpacity.coerceIn(0.30f, 1.0f) * 100f).roundToInt() / 5
         binding.seekDefaultFloatingOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val pct = (30 + progress).coerceIn(30, 100)
                 binding.tvDefaultOpacityPct.text = "${pct}%"
                 if (fromUser) {
                     prefs.floatingOpacity = pct / 100f
+                    val step = pct / 5
+                    if (step != lastOpacityHapticStep) {
+                        lastOpacityHapticStep = step
+                        seekBar?.let { HapticEngine.tick(it) }
+                    }
                 }
             }
 

@@ -18,6 +18,10 @@
     <color name="backspace_normal">#D8DDE8</color>
     <color name="header_icon_soft">#DCE0EA</color>
     <color name="overflow_icon_soft">#D8DCE6</color>
+    <color name="undo_redo_enabled">#E8ECF4</color>
+    <color name="undo_redo_disabled">#565D70</color>
+    <color name="undo_redo_divider">#232734</color>
+    <color name="undo_redo_stroke">#262B38</color>
     <color name="hub_icon_soft">#BCC3D0</color>
     <color name="hub_tab_active_text">#E8ECF4</color>
     <color name="hub_card_title">#E6E9F0</color>

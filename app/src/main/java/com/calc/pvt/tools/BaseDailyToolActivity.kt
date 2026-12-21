@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.TextViewCompat
 import com.calc.pvt.R
 import com.calc.pvt.core.PreferencesStore
+import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityDailyToolBaseBinding
 import com.calc.pvt.engine.NumberFormatter
@@ -79,6 +80,7 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
         setContentView(baseBinding.root)
 
         prefs = PreferencesStore.getInstance(this)
+        ScreenWakeHelper.apply(this)
         colorTextPrimary = ContextCompat.getColor(this, R.color.text_primary)
         colorTextSecondary = ContextCompat.getColor(this, R.color.text_secondary)
         colorSegmentInactive = ContextCompat.getColor(this, R.color.segment_inactive_text)
@@ -117,7 +119,7 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        UiUtils.applyKeepScreenOn(this, prefs.keepScreenOn)
+        ScreenWakeHelper.apply(this)
         recalculate()
     }
 
