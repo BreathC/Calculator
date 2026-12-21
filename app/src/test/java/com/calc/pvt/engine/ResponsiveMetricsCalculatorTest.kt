@@ -69,13 +69,13 @@ class ResponsiveMetricsCalculatorTest {
         assertTrue(tier4Sci.basicKeyCornerRadiusDp < tier1Sci.basicKeyCornerRadiusDp)
 
         // Verify fixed non-weighted vertical overhead + display min height fits well inside Tier 3 & 4 bounds
-        val tier3FixedDp = tier3Sci.topBarHeightDp +
-            tier3Sci.memoryBarHeightDp + tier3Sci.memoryBarMarginTopDp + tier3Sci.memoryBarMarginBottomDp +
+        val tier3FixedDp = tier3Sci.memoryBarHeightDp +
+            tier3Sci.memoryBarMarginTopDp + tier3Sci.memoryBarMarginBottomDp +
             tier3Sci.displayMinHeightDp + tier3Sci.containerPaddingBottomDp
         assertTrue("Tier 3 fixed overhead ($tier3FixedDp) leaves plenty of room for 8 rows", tier3FixedDp <= 120f)
 
-        val tier4FixedDp = tier4Sci.topBarHeightDp +
-            tier4Sci.memoryBarHeightDp + tier4Sci.memoryBarMarginTopDp + tier4Sci.memoryBarMarginBottomDp +
+        val tier4FixedDp = tier4Sci.memoryBarHeightDp +
+            tier4Sci.memoryBarMarginTopDp + tier4Sci.memoryBarMarginBottomDp +
             tier4Sci.displayMinHeightDp + tier4Sci.containerPaddingBottomDp
         assertTrue("Tier 4 fixed overhead ($tier4FixedDp) leaves plenty of room for 8 rows", tier4FixedDp <= 105f)
     }
@@ -165,15 +165,15 @@ class ResponsiveMetricsCalculatorTest {
         val t1LargeFont = ResponsiveMetricsCalculator.calculate(412f, 820f, isScientificExpanded = false, systemFontScale = 1.3f)
         assertEquals(12.5f * 1.15f, t1LargeFont.lastCalcTextSp * 1.3f, 0.01f)
 
-        // Final UX Polish: Top-left Undo/Redo pill sizing across Tiers 1-4 (36dp T1-2, 32dp T3-4)
-        assertEquals(36f, t1.undoRedoPillHeightDp, 0.001f)
-        assertEquals(38f, t1.undoRedoButtonWidthDp, 0.001f)
-        assertEquals(16f, t1.undoRedoIconSizeDp, 0.001f)
-        assertEquals(36f, t2.undoRedoPillHeightDp, 0.001f)
-        assertEquals(32f, t3.undoRedoPillHeightDp, 0.001f)
-        assertEquals(34f, t3.undoRedoButtonWidthDp, 0.001f)
-        assertEquals(14.5f, t3.undoRedoIconSizeDp, 0.001f)
-        assertEquals(32f, t4.undoRedoPillHeightDp, 0.001f)
+        // Sculpted notched display scaling across all 4 tiers
+        assertEquals(1.0f, t1.displayCornerScale, 0.001f)
+        assertTrue(t2.displayCornerScale < t1.displayCornerScale)
+        assertTrue(t3.displayCornerScale < t2.displayCornerScale)
+        assertTrue(t4.displayCornerScale < t3.displayCornerScale)
+        assertTrue(t1.topBarButtonWidthDp >= 40f)
+        assertTrue(t1.displayMinHeightDp > t2.displayMinHeightDp)
+        assertTrue(t2.displayMinHeightDp > t3.displayMinHeightDp)
+        assertTrue(t3.displayMinHeightDp > t4.displayMinHeightDp)
 
         // Stepped expression reduction steps down cleanly for 18+ digit expressions
         val shortSp = ResponsiveMetricsCalculator.computeSteppedExpressionTextSp(5, t1)
