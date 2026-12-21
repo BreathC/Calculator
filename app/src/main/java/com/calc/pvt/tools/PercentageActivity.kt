@@ -67,7 +67,9 @@ class PercentageActivity : BaseDailyToolActivity() {
         populateChipRow(
             container = contentBinding.percentageModeChipRow,
             labels = modes.map { it.label },
-            selectedIndex = modes.indexOf(activeMode)
+            selectedIndex = modes.indexOf(activeMode),
+            padHDp = 12f,
+            gapDp = 6f
         ) { idx ->
             activeMode = modes[idx]
             rebuildModeChips()

@@ -666,7 +666,7 @@ class NotesActivity : AppCompatActivity() {
             if (currentQuery.isBlank()) {
                 binding.tvEmptyNotesTitle.text = "Encrypted Notes Vault"
                 binding.tvEmptyNotesSub.text =
-                    "All notes are compressed and AES-256-GCM encrypted locally."
+                    "All notes are encrypted and stored privately on your device."
             } else {
                 binding.tvEmptyNotesTitle.text = "No matching notes"
                 binding.tvEmptyNotesSub.text = "Try a different search keyword."

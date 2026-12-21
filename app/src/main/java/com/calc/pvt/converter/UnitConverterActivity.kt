@@ -536,7 +536,7 @@ class UnitConverterActivity : AppCompatActivity() {
             functionKeys.forEach { it.background = NeuDrawable.createFunctionKey(this, cornerDp) }
             binding.btnConvBackspace.background = NeuDrawable.createFunctionKey(this, cornerDp)
             binding.btnConvSwapKey.background = NeuDrawable.createEqualsKey(this, cornerDp)
-            hexKeys.forEach { it.background = NeuDrawable.createFunctionKey(this, (cornerDp - 2f).coerceAtLeast(6f)) }
+            hexKeys.forEach { it.background = NeuDrawable.createNumberKey(this, (cornerDp - 2f).coerceAtLeast(6f)) }
         }
     }
 
@@ -587,6 +587,7 @@ class UnitConverterActivity : AppCompatActivity() {
 
     private fun appendDigitOrHex(ch: String) {
         if (!isCharacterAllowedForCurrentUnit(ch)) return
+        if (category == ConversionCategory.NUMERAL && rawInput.length >= MAX_NUMERAL_DIGITS) return
 
         if (ch == "00") {
             rawInput = if (rawInput.isEmpty() || rawInput == "0" || rawInput == "-0") {
@@ -613,7 +614,7 @@ class UnitConverterActivity : AppCompatActivity() {
     }
 
     private fun toggleSign() {
-        if (category != ConversionCategory.TEMPERATURE && category != ConversionCategory.NUMERAL) {
+        if (category != ConversionCategory.TEMPERATURE) {
             return
         }
         rawInput = if (rawInput.isEmpty()) {
@@ -649,16 +650,23 @@ class UnitConverterActivity : AppCompatActivity() {
         fromUnit = toUnit
         toUnit = oldFrom
 
-        if (category == ConversionCategory.NUMERAL && lastConvertedRaw.isNotEmpty()) {
-            // Keep converted integer valid for the new base
-            val isValid = try {
-                BigInteger(lastConvertedRaw, UnitConversionEngine.radixForCode(fromUnit.code))
-                true
-            } catch (_: NumberFormatException) {
-                false
-            }
-            if (isValid) {
-                rawInput = lastConvertedRaw
+        if (category == ConversionCategory.NUMERAL) {
+            if (lastConvertedRaw.isNotEmpty()) {
+                val isValid = try {
+                    BigInteger(lastConvertedRaw, UnitConversionEngine.radixForCode(fromUnit.code))
+                    true
+                } catch (_: NumberFormatException) {
+                    false
+                }
+                rawInput = if (isValid) lastConvertedRaw else ""
+            } else if (rawInput.isNotEmpty()) {
+                val isValid = try {
+                    BigInteger(rawInput, UnitConversionEngine.radixForCode(fromUnit.code))
+                    true
+                } catch (_: NumberFormatException) {
+                    false
+                }
+                if (!isValid) rawInput = ""
             }
         }
 
@@ -669,8 +677,8 @@ class UnitConverterActivity : AppCompatActivity() {
     }
 
     private fun updateUnitChipsUi() {
-        binding.tvFromUnit.text = "${fromUnit.code} (${fromUnit.symbol})"
-        binding.tvToUnit.text = "${toUnit.code} (${toUnit.symbol})"
+        binding.tvFromUnit.text = UnitConversionEngine.formatUnitPillLabel(category, fromUnit)
+        binding.tvToUnit.text = UnitConversionEngine.formatUnitPillLabel(category, toUnit)
     }
 
     private fun updateHexAndRadixKeyStates() {
@@ -688,16 +696,30 @@ class UnitConverterActivity : AppCompatActivity() {
         digitValues.forEach { (view, v) ->
             val enabled = !isNumeral || v < radix
             view.isEnabled = enabled
-            view.alpha = if (enabled) 1f else 0.28f
+            view.isClickable = enabled
+            view.isFocusable = enabled
+            view.alpha = if (enabled) 1f else 0.32f
+        }
+
+        val hexEnabled = isNumeral && fromUnit.code == "HEX"
+        hexKeys.forEach { view ->
+            view.isEnabled = hexEnabled
+            view.isClickable = hexEnabled
+            view.isFocusable = hexEnabled
+            view.alpha = if (hexEnabled) 1f else 0.32f
         }
 
         val dotEnabled = !isNumeral
         binding.btnConvDot.isEnabled = dotEnabled
-        binding.btnConvDot.alpha = if (dotEnabled) 1f else 0.28f
+        binding.btnConvDot.isClickable = dotEnabled
+        binding.btnConvDot.isFocusable = dotEnabled
+        binding.btnConvDot.alpha = if (dotEnabled) 1f else 0.32f
 
-        val signEnabled = category == ConversionCategory.TEMPERATURE || isNumeral
+        val signEnabled = category == ConversionCategory.TEMPERATURE
         binding.btnConvSign.isEnabled = signEnabled
-        binding.btnConvSign.alpha = if (signEnabled) 1f else 0.28f
+        binding.btnConvSign.isClickable = signEnabled
+        binding.btnConvSign.isFocusable = signEnabled
+        binding.btnConvSign.alpha = if (signEnabled) 1f else 0.32f
     }
 
     private fun isCharacterAllowedForCurrentUnit(ch: String): Boolean {
@@ -946,6 +968,7 @@ class UnitConverterActivity : AppCompatActivity() {
         private const val RELEASE_ANIM_MS = 90L
         private const val BACKSPACE_INITIAL_DELAY_MS = 360L
         private const val BACKSPACE_REPEAT_MS = 65L
+        private const val MAX_NUMERAL_DIGITS = 64
 
         private const val STATE_CATEGORY = "state_conv_category"
         private const val STATE_FROM_CODE = "state_conv_from"

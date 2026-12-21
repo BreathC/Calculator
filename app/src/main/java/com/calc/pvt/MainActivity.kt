@@ -1375,35 +1375,20 @@ class MainActivity : AppCompatActivity() {
         )
         if (saved != null) {
             activeDraftHistoryId = saved.id
+            prefs.lastCalcResult = saved.formattedResult
         }
     }
 
     private fun loadLastCalculationFromHistory() {
-        val latest = historyRepository.getAll()
-            .filter { entry ->
-                entry.id != activeDraftHistoryId &&
-                    historyRepository.isValidForHistory(entry.expression, entry.formattedResult, entry.rawResult)
-            }
-            .maxByOrNull { it.timestamp }
-        if (latest != null) {
-            val formattedResult = try {
-                val decimal = BigDecimal(latest.rawResult)
-                NumberFormatter.format(
-                    decimal,
-                    indianGrouping = prefs.indianGrouping,
-                    decimalPrecision = prefs.decimalPrecision
-                )
-            } catch (_: NumberFormatException) {
-                latest.formattedResult
-            }
-            val prevLabel = formatPrevResultLabel(formattedResult)
-            if (prevLabel != null) {
-                lastCalculationResultText = formattedResult
-                lastCalculationText = prevLabel
-            } else {
-                lastCalculationResultText = ""
-                lastCalculationText = ""
-            }
+        val formattedResult = resolveLatestFormattedResult(
+            historyRepository = historyRepository,
+            prefs = prefs,
+            excludeId = activeDraftHistoryId
+        )
+        val prevLabel = formatPrevResultLabel(formattedResult)
+        if (formattedResult != null && prevLabel != null) {
+            lastCalculationResultText = formattedResult
+            lastCalculationText = prevLabel
         } else {
             lastCalculationResultText = ""
             lastCalculationText = ""
@@ -1903,6 +1888,45 @@ class MainActivity : AppCompatActivity() {
                 return null
             }
             return "Prev: $trimmed"
+        }
+
+        internal fun resolveLatestFormattedResult(
+            historyRepository: HistoryRepository,
+            prefs: PreferencesStore,
+            excludeId: String? = null
+        ): String? {
+            val latest = historyRepository.getAll()
+                .filter { entry ->
+                    entry.id != excludeId &&
+                        historyRepository.isValidForHistory(
+                            entry.expression,
+                            entry.formattedResult,
+                            entry.rawResult
+                        )
+                }
+                .maxByOrNull { it.timestamp }
+            if (latest != null) {
+                val formatted = try {
+                    val decimal = BigDecimal(latest.rawResult)
+                    NumberFormatter.format(
+                        decimal,
+                        indianGrouping = prefs.indianGrouping,
+                        decimalPrecision = prefs.decimalPrecision
+                    )
+                } catch (_: NumberFormatException) {
+                    latest.formattedResult
+                }
+                if (formatPrevResultLabel(formatted) != null) {
+                    return formatted
+                }
+            }
+            if (excludeId == null && historyRepository.size() == 0) {
+                val fallback = prefs.lastCalcResult.trim()
+                if (fallback.isNotEmpty() && formatPrevResultLabel(fallback) != null) {
+                    return fallback
+                }
+            }
+            return null
         }
     }
 }

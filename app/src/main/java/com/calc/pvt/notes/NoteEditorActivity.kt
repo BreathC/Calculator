@@ -18,12 +18,14 @@ import android.view.animation.DecelerateInterpolator
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.TextViewCompat
+import com.calc.pvt.MainActivity
 import com.calc.pvt.R
 import com.calc.pvt.core.PreferencesStore
 import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityNoteEditorBinding
 import com.calc.pvt.databinding.DialogObsidianConfirmBinding
+import com.calc.pvt.history.HistoryRepository
 import com.calc.pvt.ui.NeuDrawable
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -165,9 +167,9 @@ class NoteEditorActivity : AppCompatActivity() {
             NeuDrawable.createOperatorKey(this, cornerRadiusDp = 12f)
 
         binding.btnInsertCalcResult.setOnClickListener {
-            val calcValue = prefs.lastCalcResult.trim()
+            val calcValue = resolveLatestCalcValue().orEmpty()
             if (calcValue.isEmpty()) {
-                showSnackbar("No saved calculation result yet")
+                refreshLastCalcDock()
                 return@setOnClickListener
             }
             UiUtils.performHaptic(it)
@@ -190,12 +192,20 @@ class NoteEditorActivity : AppCompatActivity() {
         }
     }
 
+    private fun resolveLatestCalcValue(): String? {
+        return MainActivity.resolveLatestFormattedResult(
+            historyRepository = HistoryRepository.getInstance(this),
+            prefs = prefs
+        )
+    }
+
     private fun refreshLastCalcDock() {
-        val lastCalc = prefs.lastCalcResult.trim()
-        if (lastCalc.isEmpty()) {
-            binding.tvLastCalcPreview.text = "No recent calculation"
-            binding.btnInsertCalcResult.alpha = 0.45f
+        val lastCalc = resolveLatestCalcValue()
+        if (lastCalc.isNullOrEmpty()) {
+            binding.tvLastCalcPreview.text = ""
+            binding.dockInsertCalcBar.visibility = View.GONE
         } else {
+            binding.dockInsertCalcBar.visibility = View.VISIBLE
             binding.tvLastCalcPreview.text = "Last Calc: $lastCalc"
             binding.btnInsertCalcResult.alpha = 1f
         }

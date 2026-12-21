@@ -447,6 +447,13 @@ object UnitConversionEngine {
         return ConversionResult.Success(rawValue = out, formattedValue = out)
     }
 
+    fun formatUnitPillLabel(category: ConversionCategory, unit: UnitDef): String {
+        if (category == ConversionCategory.CURRENCY) {
+            return "${unit.code} (${unit.symbol})"
+        }
+        return unit.symbol
+    }
+
     fun radixForCode(code: String): Int {
         return when (code) {
             "BIN" -> 2

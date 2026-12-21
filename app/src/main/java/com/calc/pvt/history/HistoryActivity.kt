@@ -24,6 +24,7 @@ import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.calc.pvt.MainActivity
 import com.calc.pvt.R
 import com.calc.pvt.core.HapticEngine
 import com.calc.pvt.core.PreferencesStore
@@ -203,6 +204,7 @@ class HistoryActivity : AppCompatActivity() {
             mainHandler.removeCallbacks(hideUndoRunnable)
             binding.undoBanner.visibility = View.GONE
             repository.restore(record.entry, record.originalIndex)
+            syncLastCalcPrefFromHistory()
             refreshHistoryList()
             if (currentQuery.isBlank() && record.originalIndex == 0) {
                 binding.rvHistory.scrollToPosition(0)
@@ -328,6 +330,7 @@ class HistoryActivity : AppCompatActivity() {
                 mainHandler.removeCallbacks(hideUndoRunnable)
                 binding.undoBanner.visibility = View.GONE
                 repository.clearUnpinned()
+                syncLastCalcPrefFromHistory()
                 refreshHistoryList()
                 showStatusToast(getString(R.string.history_unpinned_cleared))
             }
@@ -347,6 +350,7 @@ class HistoryActivity : AppCompatActivity() {
             mainHandler.removeCallbacks(hideUndoRunnable)
             binding.undoBanner.visibility = View.GONE
             repository.clearAll()
+            prefs.lastCalcResult = ""
             refreshHistoryList()
         }
 
@@ -358,6 +362,10 @@ class HistoryActivity : AppCompatActivity() {
         } catch (_: IllegalStateException) {
             confirmDialog = null
         }
+    }
+
+    private fun syncLastCalcPrefFromHistory() {
+        prefs.lastCalcResult = MainActivity.resolveLatestFormattedResult(repository, prefs).orEmpty()
     }
 
     private fun returnSelectedEntry(entry: HistoryEntry) {
@@ -429,6 +437,7 @@ class HistoryActivity : AppCompatActivity() {
             if (direction == ItemTouchHelper.LEFT) {
                 UiUtils.performHaptic(binding.rvHistory)
                 val deleted = repository.deleteById(entry.id) ?: return
+                syncLastCalcPrefFromHistory()
                 refreshHistoryList()
                 showUndoBanner(deleted)
             } else if (direction == ItemTouchHelper.RIGHT) {

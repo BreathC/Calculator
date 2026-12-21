@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
+import androidx.core.widget.TextViewCompat
 import com.calc.pvt.R
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.LayoutToolMetalRatesBinding
@@ -153,6 +154,17 @@ class MetalRatesActivity : BaseDailyToolActivity() {
         }
 
         attachRecalcWatcher(contentBinding.etMetalWeight, contentBinding.etMetalMaking)
+        listOf(
+            contentBinding.tvRateGold24,
+            contentBinding.tvRateGold22,
+            contentBinding.tvRateGold18,
+            contentBinding.tvRateSilver999,
+            contentBinding.tvRateSilver925
+        ).forEach { tv ->
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                tv, 10, 13, 1, TypedValue.COMPLEX_UNIT_SP
+            )
+        }
         updateMetalAndPurityUi()
         updateMakingToggleUi()
     }
@@ -341,8 +353,10 @@ class MetalRatesActivity : BaseDailyToolActivity() {
             "22K Gold: ₹${formatNumber(g22_1g, 2)}/g  •  ₹${formatNumber(g22_1g.multiply(ten), 0)}/10g"
         contentBinding.tvRateGold18.text =
             "18K Gold: ₹${formatNumber(g18_1g, 2)}/g  •  ₹${formatNumber(g18_1g.multiply(ten), 0)}/10g"
-        contentBinding.tvRateSilver.text =
-            "Silver 999: ₹${formatNumber(sil999_1g, 2)}/g  •  925: ₹${formatNumber(sil925_1g, 2)}/g  •  ₹${formatNumber(sil999_1g.multiply(kg), 0)}/kg"
+        contentBinding.tvRateSilver999.text =
+            "Silver 999: ₹${formatNumber(sil999_1g, 2)}/g  •  ₹${formatNumber(sil999_1g.multiply(kg), 0)}/kg"
+        contentBinding.tvRateSilver925.text =
+            "Silver 925: ₹${formatNumber(sil925_1g, 2)}/g  •  ₹${formatNumber(sil925_1g.multiply(kg), 0)}/kg"
 
         contentBinding.tvMetalRateStatus.text = when {
             snapshot.isLiveCached && snapshot.lastUpdatedMillis > 0L -> {

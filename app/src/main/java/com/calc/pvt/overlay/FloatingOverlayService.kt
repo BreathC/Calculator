@@ -971,6 +971,7 @@ class FloatingOverlayService : Service() {
         )
         if (saved != null) {
             activeDraftHistoryId = saved.id
+            prefs.lastCalcResult = saved.formattedResult
         }
     }
 

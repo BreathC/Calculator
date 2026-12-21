@@ -116,11 +116,60 @@ class UnitConversionEngineTest {
         val toOct = UnitConversionEngine.convert(ConversionCategory.NUMERAL, "11111111", bin, oct) as ConversionResult.Success
         assertEquals("377", toOct.rawValue)
 
+        // Required explicit verification cases
+        val hexFfToDec = UnitConversionEngine.convert(ConversionCategory.NUMERAL, "FF", hex, dec) as ConversionResult.Success
+        assertEquals("255", hexFfToDec.rawValue)
+
+        val bin1010ToHex = UnitConversionEngine.convert(ConversionCategory.NUMERAL, "1010", bin, hex) as ConversionResult.Success
+        assertEquals("A", bin1010ToHex.rawValue)
+
+        val oct77ToDec = UnitConversionEngine.convert(ConversionCategory.NUMERAL, "77", oct, dec) as ConversionResult.Success
+        assertEquals("63", oct77ToDec.rawValue)
+
         val negHex = UnitConversionEngine.convert(ConversionCategory.NUMERAL, "-255", dec, hex) as ConversionResult.Success
         assertEquals("-FF", negHex.rawValue)
 
         val invalidBin = UnitConversionEngine.convert(ConversionCategory.NUMERAL, "2", bin, dec)
         assertTrue(invalidBin is ConversionResult.Error)
+    }
+
+    @Test
+    fun unitPillLabelFormatter_removesRedundantDuplicatesButPreservesCurrency() {
+        // Currency keeps CODE (Symbol)
+        assertEquals(
+            "USD ($)",
+            UnitConversionEngine.formatUnitPillLabel(ConversionCategory.CURRENCY, unit(ConversionCategory.CURRENCY, "USD"))
+        )
+        assertEquals(
+            "INR (₹)",
+            UnitConversionEngine.formatUnitPillLabel(ConversionCategory.CURRENCY, unit(ConversionCategory.CURRENCY, "INR"))
+        )
+
+        // Non-currency categories return clean symbol only (zero kg (kg) / DEC (DEC) / C (°C))
+        assertEquals("kg", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.WEIGHT, unit(ConversionCategory.WEIGHT, "kg")))
+        assertEquals("lb", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.WEIGHT, unit(ConversionCategory.WEIGHT, "lb")))
+        assertEquals("km", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.LENGTH, unit(ConversionCategory.LENGTH, "km")))
+        assertEquals("°C", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.TEMPERATURE, unit(ConversionCategory.TEMPERATURE, "C")))
+        assertEquals("°F", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.TEMPERATURE, unit(ConversionCategory.TEMPERATURE, "F")))
+        assertEquals("°", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.ANGLE, unit(ConversionCategory.ANGLE, "deg")))
+        assertEquals("W", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.POWER, unit(ConversionCategory.POWER, "W")))
+        assertEquals("ms", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.TIME, unit(ConversionCategory.TIME, "ms")))
+        assertEquals("N", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.FORCE, unit(ConversionCategory.FORCE, "N")))
+        assertEquals("km/L", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.FUEL_EFFICIENCY, unit(ConversionCategory.FUEL_EFFICIENCY, "km/L")))
+        assertEquals("L/100km", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.FUEL_EFFICIENCY, unit(ConversionCategory.FUEL_EFFICIENCY, "L/100km")))
+        assertEquals("DEC", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.NUMERAL, unit(ConversionCategory.NUMERAL, "DEC")))
+        assertEquals("HEX", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.NUMERAL, unit(ConversionCategory.NUMERAL, "HEX")))
+        assertEquals("BIN", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.NUMERAL, unit(ConversionCategory.NUMERAL, "BIN")))
+        assertEquals("OCT", UnitConversionEngine.formatUnitPillLabel(ConversionCategory.NUMERAL, unit(ConversionCategory.NUMERAL, "OCT")))
+
+        // Exhaustive check: ZERO non-currency unit pill contains parentheses like "X (X)"
+        for (cat in ConversionCategory.entries) {
+            if (cat == ConversionCategory.CURRENCY) continue
+            for (u in UnitConversionEngine.unitsFor(cat)) {
+                val pill = UnitConversionEngine.formatUnitPillLabel(cat, u)
+                assertFalse("Unexpected redundant parentheses in $cat pill: $pill", pill.contains("("))
+            }
+        }
     }
 
     @Test
