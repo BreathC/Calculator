@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Base obsidian theme; all Activity themes inherit opaque #0F1012 windowBackground -->
+    <!-- Base obsidian theme; all Activity themes inherit opaque #131315 windowBackground -->
     <style name="Theme.Calculator" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@color/canvas_obsidian</item>
         <item name="android:colorBackground">@color/canvas_obsidian</item>

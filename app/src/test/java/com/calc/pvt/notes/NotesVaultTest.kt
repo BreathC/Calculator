@@ -153,9 +153,27 @@ class NotesVaultTest {
         repo.disableLock()
         assertFalse(repo.isLockEnabled)
         assertFalse(repo.isBiometricEnabled)
+        assertTrue(repo.isSessionUnlocked())
         assertFalse(repo.verifyPinBlocking("2580".toCharArray()))
         assertEquals(0, prefs.commitCallCount)
         assertTrue(prefs.applyCallCount > 0)
+    }
+
+    @Test
+    fun repository_sessionUnlockRequiresExplicitUnlockAfterProcessRestart() {
+        val prefs = FakeSharedPreferences()
+        val storage = InMemoryVaultStorage()
+        val crypto = testCrypto()
+        val initialRepo = NotesRepository(prefs, crypto, storage, TestNotesCodec)
+        assertTrue(initialRepo.configurePinBlocking("2580".toCharArray(), biometricEnabled = false))
+        assertFalse(initialRepo.isSessionUnlocked())
+        initialRepo.setSessionUnlocked(true)
+        assertTrue(initialRepo.isSessionUnlocked())
+
+        // Simulate fresh process restart with same persisted prefs: sessionUnlocked resets to false
+        val restartedRepo = NotesRepository(prefs, crypto, storage, TestNotesCodec)
+        assertTrue(restartedRepo.isLockEnabled)
+        assertFalse(restartedRepo.isSessionUnlocked())
     }
 
     private class InMemoryVaultStorage : NotesRepository.VaultByteStorage {

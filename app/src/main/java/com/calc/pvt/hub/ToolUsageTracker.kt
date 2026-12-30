@@ -2,6 +2,7 @@ package com.calc.pvt.hub
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * Tracks per-tool launch counts across Hub taps and Launcher Shortcuts using non-blocking
@@ -13,7 +14,7 @@ class ToolUsageTracker internal constructor(private val prefs: SharedPreferences
         if (toolId.isBlank()) return
         val key = KEY_PREFIX + toolId
         val next = prefs.getInt(key, 0) + 1
-        prefs.edit().putInt(key, next).apply()
+        prefs.edit { putInt(key, next) }
     }
 
     fun getUsageCount(toolId: String): Int {
@@ -42,7 +43,7 @@ class ToolUsageTracker internal constructor(private val prefs: SharedPreferences
     }
 
     fun resetAll() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 
     companion object {

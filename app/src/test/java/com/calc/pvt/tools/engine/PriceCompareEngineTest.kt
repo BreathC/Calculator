@@ -120,7 +120,7 @@ class PriceCompareEngineTest {
         assertEquals("Equal Value", equalRes.winnerLabel)
         assertEquals(0, equalRes.savingsPercent.compareTo(BigDecimal.ZERO))
 
-        // Blank / zero / negative inputs never throw
+        // Blank / zero / negative / partial null inputs never throw
         val incomplete = PriceCompareEngine.compare(
             family = UnitFamily.WEIGHT,
             itemA = ItemInput("A", "Item A", null, null, CompareUnit.GRAM),
@@ -128,6 +128,15 @@ class PriceCompareEngineTest {
         )
         assertTrue(incomplete is CompareResult.Incomplete)
         assertTrue((incomplete as CompareResult.Incomplete).validItems.isEmpty())
+
+        val partialNull = PriceCompareEngine.compare(
+            family = UnitFamily.WEIGHT,
+            itemA = ItemInput("A", "Item A", BigDecimal("100"), null, CompareUnit.GRAM),
+            itemB = ItemInput("B", "Item B", null, BigDecimal("500"), CompareUnit.GRAM),
+            itemC = ItemInput("C", "Item C", BigDecimal("200"), BigDecimal("500"), CompareUnit.GRAM)
+        )
+        assertTrue(partialNull is CompareResult.Incomplete)
+        assertEquals(1, (partialNull as CompareResult.Incomplete).validItems.size)
 
         // Huge numbers remain overflow-safe
         val hugeRes = PriceCompareEngine.compare(

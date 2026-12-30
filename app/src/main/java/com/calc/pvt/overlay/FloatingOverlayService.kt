@@ -84,6 +84,8 @@ class FloatingOverlayService : Service() {
     private var currentHeightPx = 0
     private var currentX = 0
     private var currentY = 0
+    private var cachedUsableWidthPx = 0
+    private var cachedUsableHeightPx = 0
 
     private var lastCornerBasicDp = -1f
     private var lastCornerSciDp = -1f
@@ -162,6 +164,7 @@ class FloatingOverlayService : Service() {
         val themedContext = ContextThemeWrapper(this, R.style.Theme_Calculator)
         touchSlopPx = ViewConfiguration.get(themedContext).scaledTouchSlop
         cacheColors(themedContext)
+        refreshCachedScreenSize()
 
         binding = OverlayFloatingCalculatorBinding.inflate(LayoutInflater.from(themedContext))
         angleMode = if (prefs.defaultAngleMode == PreferencesStore.ANGLE_RAD) {
@@ -232,6 +235,7 @@ class FloatingOverlayService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!::binding.isInitialized || !isOverlayAttached) return
+        refreshCachedScreenSize()
         ScreenWakeHelper.applyToOverlayParams(layoutParams, prefs.keepScreenOn)
         applyBoundsAndScale()
         safeUpdateWindowLayout()
@@ -261,7 +265,7 @@ class FloatingOverlayService : Service() {
     }
 
     private fun initWindowParams() {
-        val (screenW, screenH) = getUsableScreenSizePx()
+        val (screenW, screenH) = getCachedOrQueryScreenSizePx()
         val density = resources.displayMetrics.density.coerceAtLeast(1f)
         val (defW, defH) = FloatingOverlayBoundsCalculator.defaultSizePx(density, isScientificMode)
 
@@ -373,7 +377,7 @@ class FloatingOverlayService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - touchStartRawX).roundToInt()
                     val dy = (event.rawY - touchStartRawY).roundToInt()
-                    val (screenW, screenH) = getUsableScreenSizePx()
+                    val (screenW, screenH) = getCachedOrQueryScreenSizePx()
                     val metrics = FloatingOverlayBoundsCalculator.calculate(
                         screenWidthPx = screenW,
                         screenHeightPx = screenH,
@@ -977,7 +981,7 @@ class FloatingOverlayService : Service() {
     }
 
     private fun applyBoundsAndScale(force: Boolean = true): Boolean {
-        val (screenW, screenH) = getUsableScreenSizePx()
+        val (screenW, screenH) = getCachedOrQueryScreenSizePx()
         val metrics = FloatingOverlayBoundsCalculator.calculate(
             screenWidthPx = screenW,
             screenHeightPx = screenH,
@@ -1148,9 +1152,16 @@ class FloatingOverlayService : Service() {
         }
 
         // Scale typography cleanly
+        val sysScale = resources.configuration.fontScale.let {
+            if (it.isFinite() && it > 0f) it else 1f
+        }
+        val funcScaleDivisor = (ResponsiveMetricsCalculator.clampFontScale(sysScale) / sysScale).coerceAtMost(1f)
         numberKeys.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.basicTextSp) }
         functionKeys.forEach {
-            it.setTextSize(TypedValue.COMPLEX_UNIT_SP, (metrics.basicTextSp - 1.5f).coerceAtLeast(11f))
+            it.setTextSize(
+                TypedValue.COMPLEX_UNIT_SP,
+                (metrics.basicTextSp - 1.5f * funcScaleDivisor).coerceAtLeast(11f * funcScaleDivisor)
+            )
         }
         operatorKeys.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.opTextSp) }
         binding.btnOvEquals.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.opTextSp)
@@ -1233,13 +1244,28 @@ class FloatingOverlayService : Service() {
         }
         if (valueToCopy.isEmpty()) {
             HapticEngine.reject(binding.btnOverlayCopy)
-            Toast.makeText(ctx, getString(R.string.msg_nothing_to_copy), Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx.applicationContext, getString(R.string.msg_nothing_to_copy), Toast.LENGTH_SHORT).show()
             return
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), valueToCopy))
         HapticEngine.confirm(binding.btnOverlayCopy)
-        Toast.makeText(ctx, getString(R.string.msg_copied), Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx.applicationContext, getString(R.string.msg_copied), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun refreshCachedScreenSize() {
+        val (w, h) = getUsableScreenSizePx()
+        cachedUsableWidthPx = w
+        cachedUsableHeightPx = h
+    }
+
+    private fun getCachedOrQueryScreenSizePx(): Pair<Int, Int> {
+        return if (cachedUsableWidthPx > 0 && cachedUsableHeightPx > 0) {
+            cachedUsableWidthPx to cachedUsableHeightPx
+        } else {
+            refreshCachedScreenSize()
+            cachedUsableWidthPx to cachedUsableHeightPx
+        }
     }
 
     private fun getUsableScreenSizePx(): Pair<Int, Int> {
@@ -1314,10 +1340,29 @@ class FloatingOverlayService : Service() {
         binding.btnOverlayClose.setOnTouchListener(null)
         binding.tvOverlayAngleBadge.setOnTouchListener(null)
         binding.btnOvEquals.setOnTouchListener(null)
-        numberKeys.forEach { it.setOnTouchListener(null) }
-        functionKeys.forEach { it.setOnTouchListener(null) }
-        operatorKeys.forEach { it.setOnTouchListener(null) }
-        sciKeys.forEach { it.setOnTouchListener(null) }
+        binding.btnOvEquals.setOnClickListener(null)
+        binding.btnOverlaySciToggle.setOnClickListener(null)
+        binding.btnOverlayExpand.setOnClickListener(null)
+        binding.btnOverlayClose.setOnClickListener(null)
+        binding.tvOverlayAngleBadge.setOnClickListener(null)
+        binding.btnOverlayCopy.setOnClickListener(null)
+        binding.btnOvAc.setOnClickListener(null)
+        numberKeys.forEach {
+            it.setOnTouchListener(null)
+            it.setOnClickListener(null)
+        }
+        functionKeys.forEach {
+            it.setOnTouchListener(null)
+            it.setOnClickListener(null)
+        }
+        operatorKeys.forEach {
+            it.setOnTouchListener(null)
+            it.setOnClickListener(null)
+        }
+        sciKeys.forEach {
+            it.setOnTouchListener(null)
+            it.setOnClickListener(null)
+        }
     }
 
     private fun toCanonicalString(value: BigDecimal): String {

@@ -5,17 +5,17 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
 import com.calc.pvt.R
 import com.calc.pvt.core.UiUtils
 import kotlin.math.roundToInt
@@ -119,7 +119,7 @@ class NeuDrawable(
     }
 
     private fun renderBitmap(width: Int, height: Int, pressed: Boolean): Bitmap {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height)
         val canvas = Canvas(bitmap)
 
         val maxInset = minOf(width, height) * 0.18f
@@ -143,51 +143,35 @@ class NeuDrawable(
         inset: Float
     ) {
         val clampedShadowScale = shadowScale.coerceIn(0.25f, 1.5f)
-        val offset = inset * 0.42f * clampedShadowScale
-        val blur = (inset * 0.7f * clampedShadowScale).coerceAtLeast(0.75f)
+        val offset = inset * 0.25f * clampedShadowScale
+        val blur = (inset * 0.45f * clampedShadowScale).coerceAtLeast(0.75f)
+        val shadowAlpha = (55f * clampedShadowScale).roundToInt().coerceIn(20, 75)
 
         val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = withAlpha(shadowColor, 215)
+            color = withAlpha(shadowColor, shadowAlpha)
             maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
         }
-        val shadowRect = RectF(bodyRect).apply { offset(offset, offset) }
+        val shadowRect = RectF(bodyRect).apply { offset(0f, offset) }
         canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
-
-        val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = withAlpha(highlightColor, 175)
-            maskFilter = BlurMaskFilter(blur * 0.85f, BlurMaskFilter.Blur.NORMAL)
-        }
-        val highlightRect = RectF(bodyRect).apply { offset(-offset * 0.85f, -offset * 0.85f) }
-        canvas.drawRoundRect(highlightRect, radius, radius, highlightPaint)
 
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = fillColor
         }
         canvas.drawRoundRect(bodyRect, radius, radius, fillPaint)
 
-        val rimStrokeWidth = if (strokeWidthPx > 0f) strokeWidthPx else 1.2f
-        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = rimStrokeWidth
-            shader = LinearGradient(
-                bodyRect.left,
-                bodyRect.top,
-                bodyRect.right,
-                bodyRect.bottom,
-                intArrayOf(
-                    withAlpha(highlightColor, 110),
-                    if (strokeColor != Color.TRANSPARENT) strokeColor else withAlpha(fillColor, 0),
-                    withAlpha(shadowColor, 120)
-                ),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP
-            )
+        if (Color.alpha(strokeColor) > 0 && strokeWidthPx > 0f) {
+            val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = strokeWidthPx
+                color = strokeColor
+            }
+            val rimRect = RectF(bodyRect).apply {
+                val half = strokeWidthPx * 0.5f
+                inset(half, half)
+            }
+            val rimRadius = (radius - strokeWidthPx * 0.5f).coerceAtLeast(0f)
+            canvas.drawRoundRect(rimRect, rimRadius, rimRadius, rimPaint)
         }
-        val rimRect = RectF(bodyRect).apply {
-            val half = rimStrokeWidth * 0.5f
-            inset(half, half)
-        }
-        canvas.drawRoundRect(rimRect, (radius - rimStrokeWidth * 0.5f).coerceAtLeast(0f), (radius - rimStrokeWidth * 0.5f).coerceAtLeast(0f), rimPaint)
     }
 
     private fun drawPressedInsetState(
@@ -205,41 +189,27 @@ class NeuDrawable(
         val clipPath = Path().apply {
             addRoundRect(bodyRect, radius, radius, Path.Direction.CW)
         }
-        canvas.save()
-        canvas.clipPath(clipPath)
+        canvas.withClip(clipPath) {
+            val innerStroke = (inset * 0.7f).coerceAtLeast(1.5f)
+            val innerBlur = (inset * 0.5f).coerceAtLeast(1f)
 
-        val innerStroke = (inset * 0.9f).coerceAtLeast(2f)
-        val innerBlur = (inset * 0.65f).coerceAtLeast(1f)
-
-        val topLeftShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = innerStroke
-            color = withAlpha(shadowColor, 230)
-            maskFilter = BlurMaskFilter(innerBlur, BlurMaskFilter.Blur.NORMAL)
+            val topLeftShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = innerStroke
+                color = withAlpha(shadowColor, 140)
+                maskFilter = BlurMaskFilter(innerBlur, BlurMaskFilter.Blur.NORMAL)
+            }
+            val innerShadowRect = RectF(bodyRect).apply {
+                offset(inset * 0.3f, inset * 0.3f)
+            }
+            drawRoundRect(innerShadowRect, radius, radius, topLeftShadowPaint)
         }
-        val innerShadowRect = RectF(bodyRect).apply {
-            offset(inset * 0.4f, inset * 0.4f)
-        }
-        canvas.drawRoundRect(innerShadowRect, radius, radius, topLeftShadowPaint)
 
-        val bottomRightLightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = innerStroke * 0.6f
-            color = withAlpha(highlightColor, 95)
-            maskFilter = BlurMaskFilter(innerBlur * 0.8f, BlurMaskFilter.Blur.NORMAL)
-        }
-        val innerLightRect = RectF(bodyRect).apply {
-            offset(-inset * 0.35f, -inset * 0.35f)
-        }
-        canvas.drawRoundRect(innerLightRect, radius, radius, bottomRightLightPaint)
-
-        canvas.restore()
-
-        if (strokeColor != Color.TRANSPARENT && strokeWidthPx > 0f) {
+        if (Color.alpha(strokeColor) > 0 && strokeWidthPx > 0f) {
             val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = strokeWidthPx
-                color = withAlpha(strokeColor, 140)
+                color = withAlpha(strokeColor, 160)
             }
             canvas.drawRoundRect(bodyRect, radius, radius, borderPaint)
         }

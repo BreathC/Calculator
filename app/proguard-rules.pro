@@ -20,6 +20,8 @@
     public static int d(...);
     public static int i(...);
     public static int w(...);
+    public static int e(...);
+    public static int wtf(...);
 }
 
 # Preserve custom Views instantiated by XML layout inflation

@@ -19,7 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class CurrencyRateRepository internal constructor(
     private val prefs: SharedPreferences,
-    private val codec: RatesCodec = OrgJsonRatesCodec
+    private val codec: RatesCodec = OrgJsonRatesCodec,
+    preloadSync: Boolean = true
 ) {
 
     data class CurrencySnapshot(
@@ -37,8 +38,16 @@ class CurrencyRateRepository internal constructor(
     private var cachedRates: Map<String, BigDecimal> = UnitConversionEngine.DEFAULT_CURRENCY_RATES_USD
     private var lastUpdatedMillis: Long = 0L
     private var hasCachedLiveRates: Boolean = false
+    @Volatile
+    private var prefsLoaded: Boolean = false
 
     init {
+        if (preloadSync) {
+            loadFromPrefs()
+        }
+    }
+
+    fun prewarm() {
         loadFromPrefs()
     }
 
@@ -146,10 +155,18 @@ class CurrencyRateRepository internal constructor(
     }
 
     private fun loadFromPrefs() {
-        val json = prefs.getString(KEY_RATES_JSON, null) ?: return
+        if (prefsLoaded) return
+        val json = prefs.getString(KEY_RATES_JSON, null)
         val savedTs = prefs.getLong(KEY_LAST_UPDATED_MS, 0L)
+        if (json == null) {
+            prefsLoaded = true
+            return
+        }
         val decoded = codec.decodeRates(json)
-        if (decoded.isEmpty()) return
+        if (decoded.isEmpty()) {
+            prefsLoaded = true
+            return
+        }
 
         val merged = LinkedHashMap(UnitConversionEngine.DEFAULT_CURRENCY_RATES_USD)
         for ((code, rate) in decoded) {
@@ -160,9 +177,12 @@ class CurrencyRateRepository internal constructor(
         merged["USD"] = BigDecimal.ONE
 
         synchronized(lock) {
-            cachedRates = merged
-            lastUpdatedMillis = savedTs
-            hasCachedLiveRates = savedTs > 0L
+            if (!hasCachedLiveRates) {
+                cachedRates = merged
+                lastUpdatedMillis = savedTs
+                hasCachedLiveRates = savedTs > 0L
+            }
+            prefsLoaded = true
         }
     }
 
@@ -217,8 +237,12 @@ class CurrencyRateRepository internal constructor(
         fun getInstance(context: Context): CurrencyRateRepository {
             return instance ?: synchronized(this) {
                 instance ?: CurrencyRateRepository(
-                    context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                ).also { instance = it }
+                    prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+                    preloadSync = false
+                ).also { repo ->
+                    instance = repo
+                    AppExecutors.runIo { repo.prewarm() }
+                }
             }
         }
     }

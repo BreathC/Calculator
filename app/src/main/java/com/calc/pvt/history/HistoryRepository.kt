@@ -7,6 +7,7 @@ import com.calc.pvt.security.InternalVaultCodec
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.util.concurrent.Executors
 
 /**
  * Thread-safe calculation history repository backed by [SharedPreferences] JSON storage
@@ -15,7 +16,8 @@ import java.util.UUID
  */
 class HistoryRepository internal constructor(
     private val prefs: SharedPreferences,
-    private val codec: HistoryJsonCodec = OrgJsonHistoryCodec
+    private val codec: HistoryJsonCodec = OrgJsonHistoryCodec,
+    private val persistExecutor: (Runnable) -> Unit = { it.run() }
 ) {
 
     data class DeletedRecord(
@@ -302,8 +304,11 @@ class HistoryRepository internal constructor(
     }
 
     private fun persistLocked() {
-        val encoded = codec.encode(entries)
-        prefs.edit().putString(KEY_HISTORY_JSON, encoded).apply()
+        val snapshot = entries.toList()
+        persistExecutor.invoke(Runnable {
+            val encoded = codec.encode(snapshot)
+            prefs.edit().putString(KEY_HISTORY_JSON, encoded).apply()
+        })
     }
 
     internal interface HistoryJsonCodec {
@@ -372,10 +377,15 @@ class HistoryRepository internal constructor(
         @Volatile
         private var instance: HistoryRepository? = null
 
+        private val historyWriterExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "calc-history-writer").apply { isDaemon = true }
+        }
+
         fun getInstance(context: Context): HistoryRepository {
             return instance ?: synchronized(this) {
                 instance ?: HistoryRepository(
-                    context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+                    persistExecutor = { task -> historyWriterExecutor.execute(task) }
                 ).also { repo ->
                     instance = repo
                     AppExecutors.runIo { repo.prewarm() }

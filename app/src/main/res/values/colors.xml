@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Deep Obsidian-Charcoal Design Tokens -->
-    <color name="canvas_obsidian">#0F1012</color>
-    <color name="display_basin">#0A0B0D</color>
-    <color name="display_basin_stroke">#1F222B</color>
-    <color name="key_number">#18191C</color>
-    <color name="key_function">#212226</color>
+    <color name="canvas_obsidian">#131315</color>
+    <color name="display_basin">#1E1F23</color>
+    <color name="display_basin_stroke">#00000000</color>
+    <color name="key_number">#23282E</color>
+    <color name="key_function">#333742</color>
     <color name="surface_card">#151619</color>
-    <color name="accent_operator">#636CCF</color>
-    <color name="accent_equals">#CCD5FF</color>
+    <color name="accent_operator">#3B5185</color>
+    <color name="accent_equals">#C7DBFD</color>
     <color name="text_primary">#F5F6FA</color>
     <color name="text_secondary">#A0A4B0</color>
     <color name="text_last_calc">#7D8597</color>
@@ -26,14 +26,14 @@
     <color name="danger_crimson">#E5484D</color>
     <color name="swipe_delete_crimson">#DC4A4F</color>
     <color name="swipe_unpin_slate">#4A5568</color>
-    <color name="pinned_card_stroke">#353B5E</color>
+    <color name="pinned_card_stroke">#2F426B</color>
 
-    <!-- Soft Dark Neumorphism Rim & Shadow Tokens -->
-    <color name="neu_highlight">#272930</color>
-    <color name="neu_shadow">#050607</color>
-    <color name="neu_stroke_subtle">#23252C</color>
-    <color name="neu_operator_highlight">#7D86E6</color>
-    <color name="neu_operator_shadow">#343A85</color>
-    <color name="neu_equals_highlight">#E6EBFF</color>
-    <color name="neu_equals_shadow">#8490C7</color>
+    <!-- Soft Matte Squircle Rim & Shadow Tokens -->
+    <color name="neu_highlight">#2B303A</color>
+    <color name="neu_shadow">#0A0B0D</color>
+    <color name="neu_stroke_subtle">#00000000</color>
+    <color name="neu_operator_highlight">#4A639E</color>
+    <color name="neu_operator_shadow">#243458</color>
+    <color name="neu_equals_highlight">#DAE8FF</color>
+    <color name="neu_equals_shadow">#8BA7D4</color>
 </resources>

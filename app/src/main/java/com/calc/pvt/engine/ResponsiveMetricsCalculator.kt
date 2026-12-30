@@ -134,6 +134,49 @@ object ResponsiveMetricsCalculator {
     }
 
     /**
+     * Computes total pixel height of the 5-row basic keypad in Normal Portrait mode so each
+     * single-column button renders as a clean 1:1 square (~0.98 * singleColWidth), clamping down
+     * smoothly only when [availKeypadBudgetPx] is tighter on short/split/freeform windows.
+     */
+    fun computePortraitSquareKeypadHeightPx(
+        innerKeypadWidthPx: Int,
+        basicKeyMarginPx: Int,
+        availKeypadBudgetPx: Int
+    ): Int {
+        if (innerKeypadWidthPx <= 0 || availKeypadBudgetPx <= 0) {
+            return availKeypadBudgetPx.coerceAtLeast(1)
+        }
+        val safeMargin = basicKeyMarginPx.coerceAtLeast(0)
+        val singleColWidthPx = ((innerKeypadWidthPx - 8 * safeMargin) / 4f).coerceAtLeast(1f)
+        val targetKeyHeightPx = (singleColWidthPx * 0.98f).roundToInt().coerceAtLeast(1)
+        val desiredKeypadHeightPx = 5 * (targetKeyHeightPx + 2 * safeMargin)
+        return minOf(desiredKeypadHeightPx, availKeypadBudgetPx).coerceAtLeast(1)
+    }
+
+    /**
+     * Computes total pixel height of [topDisplayCluster] in Portrait Expanded Scientific Mode
+     * so adding [topExtensionPx] behind the status bar never shrinks visible display breathing
+     * room below v0.01 ([baseDisplayHeightPx]) and guarantees [minClearanceBelowHeaderPx]
+     * between the top-right header action cluster and [displayActiveGroup].
+     */
+    fun computeSciDisplayTotalHeightPx(
+        baseDisplayHeightPx: Int,
+        topExtensionPx: Int,
+        headerBottomRelExtPx: Int,
+        minClearanceBelowHeaderPx: Int,
+        activeGroupHeightPx: Int,
+        displayPadBottomPx: Int
+    ): Int {
+        val safeBase = baseDisplayHeightPx.coerceAtLeast(1)
+        val safeExt = topExtensionPx.coerceAtLeast(0)
+        val requiredBelowExt = headerBottomRelExtPx.coerceAtLeast(0) +
+            minClearanceBelowHeaderPx.coerceAtLeast(0) +
+            activeGroupHeightPx.coerceAtLeast(0) +
+            displayPadBottomPx.coerceAtLeast(0)
+        return maxOf(safeBase, requiredBelowExt) + safeExt
+    }
+
+    /**
      * Computes clean stepped expression font size in DP/SP so long numbers shrink gracefully
      * before horizontal scrolling kicks in, preventing start-glyph clipping.
      */

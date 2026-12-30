@@ -8,7 +8,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -25,6 +24,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.calc.pvt.R
 import com.calc.pvt.core.PreferencesStore
@@ -508,6 +508,11 @@ class UnitConverterActivity : AppCompatActivity() {
 
         binding.tvFromValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, valueSp)
         binding.tvToValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, valueSp)
+        binding.tvCategoryTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f * fontRatio)
+        binding.tvRateStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * fontRatio)
+        binding.tvFromUnit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * fontRatio)
+        binding.tvToUnit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * fontRatio)
+        binding.tvReferenceRate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * fontRatio)
 
         val swapRowPx = UiUtils.dpToPx(this, swapRowDp)
         if (binding.swapRefRow.layoutParams.height != swapRowPx) {
@@ -550,7 +555,7 @@ class UnitConverterActivity : AppCompatActivity() {
         }
         binding.btnConvSwapKey.setTextSize(TypedValue.COMPLEX_UNIT_SP, keyFuncSp + 2f)
 
-        val hexSp = (keyFuncSp - 1f).coerceAtLeast(10f)
+        val hexSp = (keyFuncSp - 1f * fontRatio).coerceAtLeast(10f * fontRatio)
         hexKeys.forEach { key ->
             (key.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.setMargins(marginPx, marginPx, marginPx, marginPx)
@@ -824,7 +829,7 @@ class UnitConverterActivity : AppCompatActivity() {
         dialogBinding.root.setBackgroundResource(R.drawable.bg_dialog_obsidian)
         dialog.setContentView(dialogBinding.root)
         dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
                 @Suppress("DEPRECATION")
                 setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)

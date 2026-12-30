@@ -187,9 +187,12 @@ class DailyToolsBatch1Test {
         assertTrue(rev is ProfitMarginEngine.ProfitResult.Reverse)
         assertBd("1000", (rev as ProfitMarginEngine.ProfitResult.Reverse).requiredUnitSellingPrice)
 
-        // Reverse 100% margin guard -> Error
+        // Reverse 100% and negative margin guards -> Error
         val invalid = ProfitMarginEngine.calculateReverse(BigDecimal("500"), BigDecimal("100"))
         assertTrue(invalid is ProfitMarginEngine.ProfitResult.Error)
+
+        val negativeMargin = ProfitMarginEngine.calculateReverse(BigDecimal("500"), BigDecimal("-10"))
+        assertTrue(negativeMargin is ProfitMarginEngine.ProfitResult.Error)
     }
 
     @Test

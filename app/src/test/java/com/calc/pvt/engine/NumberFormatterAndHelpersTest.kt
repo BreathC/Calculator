@@ -64,5 +64,11 @@ class NumberFormatterAndHelpersTest {
         assertEquals("45÷5", ExpressionInputSanitizer.sanitize("hello; DROP TABLE users; 45 / 5"))
         assertEquals(".5×2", ExpressionInputSanitizer.sanitize(".5 * 2"))
         assertEquals("12.3456", ExpressionInputSanitizer.sanitize("12.34.56"))
+        assertEquals("12.5+2.50", ExpressionInputSanitizer.sanitize("12,5 + 2,50"))
+        assertEquals("1250", ExpressionInputSanitizer.normalizeDecimalText("1,250"))
+        assertEquals("100000", ExpressionInputSanitizer.normalizeDecimalText("1,00,000"))
+        assertEquals("12.5", ExpressionInputSanitizer.normalizeDecimalText("12,5"))
+        assertEquals("12.50", ExpressionInputSanitizer.normalizeDecimalText("12,50"))
+        assertEquals("1250.50", ExpressionInputSanitizer.normalizeDecimalText("1,250.50"))
     }
 }

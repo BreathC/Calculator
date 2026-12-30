@@ -3,7 +3,6 @@ package com.calc.pvt.notes
 import android.animation.ValueAnimator
 import android.app.Dialog
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -17,6 +16,7 @@ import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.widget.TextViewCompat
 import com.calc.pvt.MainActivity
 import com.calc.pvt.R
@@ -30,6 +30,7 @@ import com.calc.pvt.ui.NeuDrawable
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Obsidian encrypted Note Editor with GZIP + AES-256-GCM auto-save,
@@ -45,11 +46,13 @@ class NoteEditorActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val decelerateInterpolator = DecelerateInterpolator()
     private val timestampFormatter = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
+    private val ioCancelled = AtomicBoolean(false)
 
     private var noteId: String? = null
     private var lastSavedTitle = ""
     private var lastSavedBody = ""
     private var hasUnsavedChanges = false
+    private var isNoteLoaded = false
     private var deletedByUser = false
     private var isStateSaved = false
 
@@ -78,6 +81,11 @@ class NoteEditorActivity : AppCompatActivity() {
         prefs = PreferencesStore.getInstance(this)
         ScreenWakeHelper.apply(this)
         repository = NotesRepository.getInstance(this)
+        if (repository.isLockEnabled && !repository.isSessionUnlocked()) {
+            finish()
+            return
+        }
+        updateSecureWindowFlag()
 
         UiUtils.applySystemBarInsets(binding.rootEditorCanvas, includeIme = true)
 
@@ -94,7 +102,6 @@ class NoteEditorActivity : AppCompatActivity() {
         setupTopBar()
         setupInsertCalcDock()
         loadNoteContent(savedInstanceState)
-        attachDirtyWatchers()
     }
 
     override fun onStart() {
@@ -105,6 +112,11 @@ class NoteEditorActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         isStateSaved = false
+        if (repository.isLockEnabled && !repository.isSessionUnlocked()) {
+            finish()
+            return
+        }
+        updateSecureWindowFlag()
         ScreenWakeHelper.apply(this)
         refreshLastCalcDock()
     }
@@ -130,9 +142,19 @@ class NoteEditorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        ioCancelled.set(true)
         dismissDeleteDialog()
         mainHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+
+    private fun updateSecureWindowFlag() {
+        val w = window ?: return
+        if (repository.isLockEnabled) {
+            w.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun setupTopBar() {
@@ -213,31 +235,67 @@ class NoteEditorActivity : AppCompatActivity() {
 
     private fun loadNoteContent(savedInstanceState: Bundle?) {
         val existingId = noteId
-        val existingNote = if (existingId != null) repository.findById(existingId) else null
-
         if (savedInstanceState != null) {
             val restoredTitle = savedInstanceState.getString(STATE_DRAFT_TITLE, "")
             val restoredBody = savedInstanceState.getString(STATE_DRAFT_BODY, "")
             binding.etNoteTitle.setText(restoredTitle)
             binding.etNoteBody.setText(restoredBody)
-            lastSavedTitle = existingNote?.title ?: ""
-            lastSavedBody = existingNote?.body ?: ""
             hasUnsavedChanges = savedInstanceState.getBoolean(STATE_DIRTY, false)
-        } else if (existingNote != null) {
-            binding.etNoteTitle.setText(existingNote.title)
-            binding.etNoteBody.setText(existingNote.body)
-            lastSavedTitle = existingNote.title
-            lastSavedBody = existingNote.body
-            hasUnsavedChanges = false
+            if (existingId != null) {
+                binding.tvEditorHeaderTitle.text = "Edit Note"
+                binding.tvLastEdited.text = "Encrypted note"
+                repository.findByIdAsync(existingId, ioCancelled) { existingNote ->
+                    if (isFinishing || isDestroyed) return@findByIdAsync
+                    lastSavedTitle = existingNote?.title ?: ""
+                    lastSavedBody = existingNote?.body ?: ""
+                    if (existingNote != null) {
+                        binding.tvLastEdited.text =
+                            "Last edited: ${timestampFormatter.format(Date(existingNote.updatedAt))}"
+                    }
+                    isNoteLoaded = true
+                    attachDirtyWatchers()
+                }
+            } else {
+                lastSavedTitle = ""
+                lastSavedBody = ""
+                binding.tvEditorHeaderTitle.text = "New Note"
+                binding.tvLastEdited.text = "Encrypted note • Draft"
+                isNoteLoaded = true
+                attachDirtyWatchers()
+            }
+            return
         }
 
-        if (existingNote != null) {
-            binding.tvEditorHeaderTitle.text = "Edit Note"
-            binding.tvLastEdited.text =
-                "Last edited: ${timestampFormatter.format(Date(existingNote.updatedAt))}"
-        } else {
+        if (existingId == null) {
             binding.tvEditorHeaderTitle.text = "New Note"
             binding.tvLastEdited.text = "Encrypted note • Draft"
+            isNoteLoaded = true
+            attachDirtyWatchers()
+            return
+        }
+
+        binding.tvEditorHeaderTitle.text = "Edit Note"
+        binding.tvLastEdited.text = "Decrypting…"
+        binding.etNoteTitle.isEnabled = false
+        binding.etNoteBody.isEnabled = false
+        repository.findByIdAsync(existingId, ioCancelled) { existingNote ->
+            if (isFinishing || isDestroyed) return@findByIdAsync
+            binding.etNoteTitle.isEnabled = true
+            binding.etNoteBody.isEnabled = true
+            if (existingNote != null) {
+                binding.etNoteTitle.setText(existingNote.title)
+                binding.etNoteBody.setText(existingNote.body)
+                lastSavedTitle = existingNote.title
+                lastSavedBody = existingNote.body
+                hasUnsavedChanges = false
+                binding.tvLastEdited.text =
+                    "Last edited: ${timestampFormatter.format(Date(existingNote.updatedAt))}"
+            } else {
+                binding.tvEditorHeaderTitle.text = "New Note"
+                binding.tvLastEdited.text = "Encrypted note • Draft"
+            }
+            isNoteLoaded = true
+            attachDirtyWatchers()
         }
     }
 
@@ -254,7 +312,7 @@ class NoteEditorActivity : AppCompatActivity() {
     }
 
     private fun saveIfModified(showFeedback: Boolean, forceSaveEmpty: Boolean = false) {
-        if (deletedByUser) return
+        if (deletedByUser || !isNoteLoaded) return
         val title = binding.etNoteTitle.text?.toString().orEmpty()
         val body = binding.etNoteBody.text?.toString().orEmpty()
 
@@ -305,7 +363,7 @@ class NoteEditorActivity : AppCompatActivity() {
         dialog.setContentView(dlgBinding.root)
 
         dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
                 @Suppress("DEPRECATION")
                 setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)

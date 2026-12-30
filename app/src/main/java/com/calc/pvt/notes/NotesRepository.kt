@@ -36,6 +36,8 @@ class NotesRepository internal constructor(
 
     private val lock = Any()
     private var cachedNotes: MutableList<NoteItem>? = null
+    @Volatile
+    private var sessionUnlocked: Boolean = false
 
     private val keyPinHash: String get() = InternalVaultCodec.notesKeyPinHash()
     private val keyPinSalt: String get() = InternalVaultCodec.notesKeyPinSalt()
@@ -44,6 +46,12 @@ class NotesRepository internal constructor(
     val isLockEnabled: Boolean
         get() = !prefs.getString(keyPinHash, null).isNullOrEmpty() &&
             !prefs.getString(keyPinSalt, null).isNullOrEmpty()
+
+    fun isSessionUnlocked(): Boolean = !isLockEnabled || sessionUnlocked
+
+    fun setSessionUnlocked(unlocked: Boolean) {
+        sessionUnlocked = unlocked
+    }
 
     /**
      * Strictly enforced: biometric unlock can only be ON when vault lock itself is enabled
@@ -58,6 +66,7 @@ class NotesRepository internal constructor(
     }
 
     fun disableLock() {
+        sessionUnlocked = true
         prefs.edit()
             .remove(keyPinHash)
             .remove(keyPinSalt)
@@ -263,6 +272,36 @@ class NotesRepository internal constructor(
 
     fun findById(id: String): NoteItem? = synchronized(lock) {
         ensureLoadedLocked().firstOrNull { it.id == id }
+    }
+
+    fun findByIdAsync(
+        id: String,
+        cancelFlag: AtomicBoolean? = null,
+        onLoaded: (NoteItem?) -> Unit
+    ) {
+        val fastCached = synchronized(lock) {
+            cachedNotes?.firstOrNull { it.id == id }
+        }
+        val isAlreadyLoaded = synchronized(lock) { cachedNotes != null }
+        if (isAlreadyLoaded) {
+            onLoaded(fastCached)
+            return
+        }
+        AppExecutors.runIo {
+            if (cancelFlag?.get() == true) return@runIo
+            val note = try {
+                findById(id)
+            } catch (_: Exception) {
+                null
+            }
+            if (cancelFlag?.get() != true) {
+                AppExecutors.postMain {
+                    if (cancelFlag?.get() != true) {
+                        onLoaded(note)
+                    }
+                }
+            }
+        }
     }
 
     fun search(query: String): List<NoteItem> = synchronized(lock) {

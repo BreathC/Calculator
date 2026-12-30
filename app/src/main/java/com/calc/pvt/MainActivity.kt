@@ -9,7 +9,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,16 +20,21 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.net.toUri
+import androidx.core.view.isVisible
 import com.calc.pvt.core.HapticEngine
 import com.calc.pvt.core.PreferencesStore
 import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
+import com.calc.pvt.core.UpdateChecker
 import com.calc.pvt.databinding.ActivityMainBinding
 import com.calc.pvt.engine.AngleMode
 import com.calc.pvt.engine.BrandSignatureHelper
@@ -210,6 +215,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         UiUtils.configureObsidianSystemBars(this)
+        applyMainStatusAndNavBarColors()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -223,7 +229,7 @@ class MainActivity : AppCompatActivity() {
         notchedDisplayDrawable = NotchedDisplayDrawable(
             fillColor = ContextCompat.getColor(this, R.color.display_basin),
             strokeColor = ContextCompat.getColor(this, R.color.display_basin_stroke),
-            strokeWidthPx = UiUtils.dpToPxF(this, 1f)
+            strokeWidthPx = 0f
         )
         binding.displayBasin.background = notchedDisplayDrawable
         collectKeyGroups()
@@ -241,6 +247,7 @@ class MainActivity : AppCompatActivity() {
         setupResponsiveListeners()
 
         updateMemoryButtonsState()
+        UpdateChecker.showPendingUpdateIfNeeded(this)
         renderLastCalculationBanner()
         applyResponsiveWindowMetrics(force = true)
         applyScientificTrayState(animate = false)
@@ -250,6 +257,7 @@ class MainActivity : AppCompatActivity() {
             evaluatePreview = savedInstanceState == null ||
                 (previewColorMode == PREVIEW_NORMAL && !isSignatureShown)
         )
+        UpdateChecker.checkOnColdStart(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -275,6 +283,7 @@ class MainActivity : AppCompatActivity() {
         ScreenWakeHelper.apply(this)
         applyResponsiveWindowMetrics(force = true)
         updateMemoryButtonsState()
+        UpdateChecker.showPendingUpdateIfNeeded(this)
         if (historyRepository.size() == 0 && lastCalculationText.isNotEmpty()) {
             lastCalculationText = ""
             lastCalculationResultText = ""
@@ -312,6 +321,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        UpdateChecker.dismissActiveDialog()
         cancelBackspaceRepeat()
         mainHandler.removeCallbacks(autoSaveRunnable)
         mainHandler.removeCallbacksAndMessages(null)
@@ -419,8 +429,24 @@ class MainActivity : AppCompatActivity() {
         lastActionWasMemoryRecall = savedInstanceState.getBoolean(STATE_LAST_ACTION_WAS_MR, false)
     }
 
+    private fun applyMainStatusAndNavBarColors() {
+        val w = window ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            @Suppress("DEPRECATION")
+            w.statusBarColor = ContextCompat.getColor(this, R.color.display_basin)
+            @Suppress("DEPRECATION")
+            w.navigationBarColor = ContextCompat.getColor(this, R.color.canvas_obsidian)
+        }
+    }
+
     private fun setupResponsiveListeners() {
-        UiUtils.applySystemBarInsets(binding.rootCanvas) { left, top, right, bottom ->
+        UiUtils.applySystemBarInsets(
+            binding.rootCanvas,
+            applyLeft = false,
+            applyTop = false,
+            applyRight = false,
+            applyBottom = true
+        ) { left, top, right, bottom ->
             lastInsetLeft = left
             lastInsetTop = top
             lastInsetRight = right
@@ -449,7 +475,20 @@ class MainActivity : AppCompatActivity() {
             val newW = right - left
             val oldW = oldRight - oldLeft
             if (newW > 0 && newW != oldW) {
-                lastResponsiveMetrics?.let { applyWideZeroWidth(it, forceUpdate = true) }
+                lastResponsiveMetrics?.let { metrics ->
+                    applyWideZeroWidth(metrics, forceUpdate = true)
+                    if (!isWideLandscapeActive && !isScientificMode) {
+                        val targetH = computeNormalPortraitKeypadHeightPx(metrics)
+                        val currentH = binding.basicKeypad.layoutParams.height
+                        if (targetH > 0 && abs(targetH - currentH) >= 2) {
+                            binding.basicKeypad.post {
+                                if (!isWideLandscapeActive && !isScientificMode) {
+                                    applyResponsiveWindowMetrics(force = true)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -463,8 +502,8 @@ class MainActivity : AppCompatActivity() {
         val usableWidthPx: Int
         val usableHeightPx: Int
         if (root.width > 0 && root.height > 0) {
-            usableWidthPx = (root.width - root.paddingLeft - root.paddingRight).coerceAtLeast(1)
-            usableHeightPx = (root.height - root.paddingTop - root.paddingBottom).coerceAtLeast(1)
+            usableWidthPx = (root.width - lastInsetLeft - lastInsetRight).coerceAtLeast(1)
+            usableHeightPx = (root.height - lastInsetTop - lastInsetBottom).coerceAtLeast(1)
         } else {
             usableWidthPx = (resources.configuration.screenWidthDp * density).toInt().coerceAtLeast(1)
             usableHeightPx = (resources.configuration.screenHeightDp * density).toInt().coerceAtLeast(1)
@@ -524,21 +563,28 @@ class MainActivity : AppCompatActivity() {
         updateScientificBackCallbackState()
 
         val padH = UiUtils.dpToPx(this, metrics.containerPaddingHDp)
-        val padTop = UiUtils.dpToPx(this, metrics.topSplitHandlePaddingDp)
+        val topSplitPadding = UiUtils.dpToPx(this, metrics.topSplitHandlePaddingDp)
         val padBottom = UiUtils.dpToPx(this, metrics.containerPaddingBottomDp)
-        binding.mainVerticalLayout.setPadding(padH, padTop, padH, padBottom)
+        binding.mainVerticalLayout.setPadding(0, 0, 0, padBottom)
 
-        // Floating Top-Right Action Cluster inside Sculpted Display Pocket
+        // Floating Top-Right Action Cluster inside Seamless Edge-to-Edge Display
         val topBarH = UiUtils.dpToPx(this, metrics.topBarHeightDp)
         val dispMarginH = UiUtils.dpToPx(this, metrics.displayMarginHDp)
-        val dispMarginTop = UiUtils.dpToPx(this, metrics.displayMarginTopDp)
+        val dispPadH = UiUtils.dpToPx(this, metrics.displayPadHDp)
+        val dispPadV = UiUtils.dpToPx(this, metrics.displayPadVDp)
+        val topExtensionPx = lastInsetTop + topSplitPadding
         val topIconPadV = UiUtils.dpToPx(this, metrics.topBarIconPaddingDp)
         val topTouchW = UiUtils.dpToPx(this, metrics.topBarButtonWidthDp)
         val topGlyphPx = (topBarH - topIconPadV * 2).coerceAtLeast(1)
         val topIconPadH = ((topTouchW - topGlyphPx) / 2).coerceAtLeast(1)
         val topIconGap = UiUtils.dpToPx(this, metrics.topBarButtonGapDp)
-        binding.headerActionsContainer.layoutParams = binding.headerActionsContainer.layoutParams.apply {
-            height = topBarH
+        val headerTopRelExtPx = (dispPadV - topIconPadV).coerceAtLeast(0)
+        val headerBottomRelExtPx = headerTopRelExtPx + topBarH
+        (binding.headerActionsContainer.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.height = topBarH
+            lp.topMargin = topExtensionPx + headerTopRelExtPx
+            lp.marginEnd = lastInsetRight + padH
+            binding.headerActionsContainer.layoutParams = lp
         }
         (binding.btnToolsHub.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.width = topTouchW
@@ -555,24 +601,50 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnOverflowMenu.setPadding(topIconPadH, topIconPadV, topIconPadH, topIconPadV)
 
-        // Sculpted Top Display Cluster extending cleanly into header band
-        binding.topDisplayCluster.minimumHeight = UiUtils.dpToPx(this, metrics.displayMinHeightDp)
+        // Seamless Top Display Cluster merged into Status Bar (0dp side/top edges, flat top, 24dp bottom corners)
+        val useNormalPortraitSquareKeypad = !isWideLandscapeActive && !isScientificMode
+        val usePortraitExpandedSciDisplay =
+            !isWideLandscapeActive && isScientificMode && metrics.useSciGrid && !metrics.isCompactNotchMode
+        val normalSquareKeypadHeightPx = if (useNormalPortraitSquareKeypad) {
+            computeNormalPortraitKeypadHeightPx(metrics)
+        } else {
+            0
+        }
+        val sciDisplayTotalHeightPx = if (usePortraitExpandedSciDisplay) {
+            computeSciExpandedDisplayTotalHeightPx(metrics, topExtensionPx, headerBottomRelExtPx, dispPadV)
+        } else {
+            0
+        }
+        binding.topDisplayCluster.minimumHeight = if (usePortraitExpandedSciDisplay) {
+            sciDisplayTotalHeightPx
+        } else {
+            UiUtils.dpToPx(this, metrics.displayMinHeightDp) + topExtensionPx
+        }
         (binding.topDisplayCluster.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            if (metrics.useExplicitDisplayHeight) {
-                lp.height = UiUtils.dpToPx(this, metrics.displayHeightDp)
+            if (useNormalPortraitSquareKeypad) {
+                lp.height = 0
+                lp.weight = 1f
+            } else if (usePortraitExpandedSciDisplay) {
+                lp.height = sciDisplayTotalHeightPx
+                lp.weight = 0f
+            } else if (metrics.useExplicitDisplayHeight) {
+                lp.height = UiUtils.dpToPx(this, metrics.displayHeightDp) + topExtensionPx
                 lp.weight = 0f
             } else {
                 lp.height = 0
                 lp.weight = metrics.displayWeight
             }
-            lp.topMargin = dispMarginTop
-            lp.marginStart = dispMarginH
-            lp.marginEnd = dispMarginH
+            lp.topMargin = 0
+            lp.marginStart = 0
+            lp.marginEnd = 0
             binding.topDisplayCluster.layoutParams = lp
         }
-        val dispPadH = UiUtils.dpToPx(this, metrics.displayPadHDp)
-        val dispPadV = UiUtils.dpToPx(this, metrics.displayPadVDp)
-        binding.displayBasin.setPadding(dispPadH, dispPadV, dispPadH, dispPadV)
+        binding.displayBasin.setPadding(
+            dispPadH + lastInsetLeft,
+            dispPadV + topExtensionPx,
+            dispPadH + lastInsetRight,
+            dispPadV
+        )
 
         syncDisplayNotchCutout(metrics)
 
@@ -597,8 +669,8 @@ class MainActivity : AppCompatActivity() {
         val memBarH = UiUtils.dpToPx(this, metrics.memoryBarHeightDp)
         (binding.utilityMemoryBar.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             lp.height = memBarH
-            lp.marginStart = dispMarginH
-            lp.marginEnd = dispMarginH
+            lp.marginStart = padH + dispMarginH + lastInsetLeft
+            lp.marginEnd = padH + dispMarginH + lastInsetRight
             lp.topMargin = UiUtils.dpToPx(this, metrics.memoryBarMarginTopDp)
             lp.bottomMargin = UiUtils.dpToPx(this, metrics.memoryBarMarginBottomDp)
             binding.utilityMemoryBar.layoutParams = lp
@@ -650,6 +722,7 @@ class MainActivity : AppCompatActivity() {
 
         // Scientific Tray & Compact 1-Row Strip
         binding.scientificTray?.let { tray ->
+            tray.setPadding(padH + lastInsetLeft, 0, padH + lastInsetRight, 0)
             (tray.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.weight = metrics.sciTrayWeight
                 lp.bottomMargin = if (metrics.useSciGrid) UiUtils.dpToPx(this, 4f) else 0
@@ -684,6 +757,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.sciCompactStrip?.let { strip ->
+            strip.setPadding(
+                padH + UiUtils.dpToPx(this, 3f) + lastInsetLeft,
+                0,
+                padH + UiUtils.dpToPx(this, 10f) + lastInsetRight,
+                0
+            )
             (strip.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
                 lp.height = UiUtils.dpToPx(this, metrics.compactSciStripHeightDp)
                 lp.bottomMargin = UiUtils.dpToPx(this, metrics.compactSciStripMarginBottomDp)
@@ -710,8 +789,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Basic Keypad & Keys
+        val wideContainer = binding.wideKeypadContainer
+        if (wideContainer != null) {
+            wideContainer.setPadding(padH + lastInsetLeft, 0, padH + lastInsetRight, 0)
+            binding.basicKeypad.setPadding(0, 0, 0, 0)
+        } else {
+            binding.basicKeypad.setPadding(padH + lastInsetLeft, 0, padH + lastInsetRight, 0)
+        }
         (binding.basicKeypad.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            lp.weight = metrics.basicKeypadWeight
+            if (useNormalPortraitSquareKeypad) {
+                lp.height = normalSquareKeypadHeightPx
+                lp.weight = 0f
+            } else {
+                lp.height = 0
+                lp.weight = metrics.basicKeypadWeight
+            }
             binding.basicKeypad.layoutParams = lp
         }
         val basicMargin = UiUtils.dpToPx(this, metrics.basicKeyMarginDp)
@@ -727,6 +819,62 @@ class MainActivity : AppCompatActivity() {
             sciCornerDp = metrics.sciKeyCornerRadiusDp
         )
         updateMemoryButtonsState()
+        UpdateChecker.showPendingUpdateIfNeeded(this)
+    }
+
+    private fun computeSciExpandedDisplayTotalHeightPx(
+        metrics: ResponsiveMetrics,
+        topExtensionPx: Int,
+        headerBottomRelExtPx: Int,
+        dispPadVPx: Int
+    ): Int {
+        val systemScale = resources.configuration.fontScale.let {
+            if (it.isFinite() && it > 0f) it else 1f
+        }
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val exprTextPx = metrics.expressionTextSp * systemScale * density
+        val previewTextPx = metrics.previewTextSp * systemScale * density
+        val previewMarginPx = UiUtils.dpToPx(this, metrics.previewMarginTopDp)
+        val estActiveGroupPx = (exprTextPx * 1.28f + previewMarginPx + previewTextPx * 1.30f).roundToInt()
+        return ResponsiveMetricsCalculator.computeSciDisplayTotalHeightPx(
+            baseDisplayHeightPx = UiUtils.dpToPx(this, metrics.displayHeightDp),
+            topExtensionPx = topExtensionPx,
+            headerBottomRelExtPx = headerBottomRelExtPx,
+            minClearanceBelowHeaderPx = UiUtils.dpToPx(this, 16f),
+            activeGroupHeightPx = estActiveGroupPx,
+            displayPadBottomPx = dispPadVPx
+        )
+    }
+
+    private fun computeNormalPortraitKeypadHeightPx(metrics: ResponsiveMetrics): Int {
+        val padH = UiUtils.dpToPx(this, metrics.containerPaddingHDp)
+        val topSplitPadding = UiUtils.dpToPx(this, metrics.topSplitHandlePaddingDp)
+        val padBottom = UiUtils.dpToPx(this, metrics.containerPaddingBottomDp)
+        val basicMargin = UiUtils.dpToPx(this, metrics.basicKeyMarginDp)
+        val measuredW = binding.basicKeypad.width
+        val innerKeypadWPx = if (measuredW > 0) {
+            (measuredW - binding.basicKeypad.paddingLeft - binding.basicKeypad.paddingRight)
+                .coerceAtLeast(1)
+        } else {
+            (lastAppliedUsableWidthPx - padH * 2).coerceAtLeast(1)
+        }
+        val minDisplayDp = if (metrics.useExplicitDisplayHeight) {
+            metrics.displayHeightDp
+        } else {
+            metrics.displayMinHeightDp
+        }
+        val minDisplayPx = UiUtils.dpToPx(this, minDisplayDp)
+        val memBarTotalPx = UiUtils.dpToPx(
+            this,
+            metrics.memoryBarHeightDp + metrics.memoryBarMarginTopDp + metrics.memoryBarMarginBottomDp
+        )
+        val availKeypadBudgetPx = (lastAppliedUsableHeightPx - topSplitPadding - padBottom - memBarTotalPx - minDisplayPx)
+            .coerceAtLeast(UiUtils.dpToPx(this, 100f))
+        return ResponsiveMetricsCalculator.computePortraitSquareKeypadHeightPx(
+            innerKeypadWidthPx = innerKeypadWPx,
+            basicKeyMarginPx = basicMargin,
+            availKeypadBudgetPx = availKeypadBudgetPx
+        )
     }
 
     private fun applyScaledTextSizePx(view: AppCompatTextView, compensatedSp: Float) {
@@ -749,7 +897,8 @@ class MainActivity : AppCompatActivity() {
         val basicMargin = UiUtils.dpToPx(this, metrics.basicKeyMarginDp)
         val measuredKeypadW = binding.basicKeypad.width
         val rowWidthPx = if (measuredKeypadW > 0) {
-            measuredKeypadW
+            (measuredKeypadW - binding.basicKeypad.paddingLeft - binding.basicKeypad.paddingRight)
+                .coerceAtLeast(1)
         } else {
             val usableInnerW = (lastAppliedUsableWidthPx - UiUtils.dpToPx(this, metrics.containerPaddingHDp) * 2)
                 .coerceAtLeast(1)
@@ -798,35 +947,25 @@ class MainActivity : AppCompatActivity() {
         val actions = binding.headerActionsContainer
         val density = resources.displayMetrics.density.coerceAtLeast(1f)
         val fallbackW = UiUtils.dpToPx(this, (metrics?.topBarButtonWidthDp ?: 40f) * 2f)
-        val fallbackH = UiUtils.dpToPx(this, metrics?.topBarHeightDp ?: 44f)
         val actionsW = if (actions.width > 0) actions.width else fallbackW
-        val actionsH = if (actions.height > 0) actions.height else fallbackH
-
-        val basinFallbackW = (
-            lastAppliedUsableWidthPx - UiUtils.dpToPx(
-                this,
-                (metrics?.containerPaddingHDp ?: 6f) * 2f + (metrics?.displayMarginHDp ?: 3f) * 2f
-            )
-            ).coerceAtLeast(1)
-        val basinW = if (binding.displayBasin.width > 0) binding.displayBasin.width else basinFallbackW
-
-        val padLeftPx = UiUtils.dpToPxF(this, 10f)
-        val padBottomPx = UiUtils.dpToPxF(this, 6f)
-        val cutoutW = (actionsW + padLeftPx).coerceAtMost(basinW * 0.48f)
-        val cutoutH = actionsH + padBottomPx
 
         val scale = (metrics?.displayCornerScale ?: 1.0f).coerceIn(0.65f, 1.0f)
+        val radiusPx = 24f * scale * density
         notchedDisplayDrawable.updateCutout(
-            cutoutWidthPx = cutoutW,
-            cutoutHeightPx = cutoutH,
-            outerRadiusPx = 22f * scale * density,
-            tabRadiusPx = 20f * scale * density,
-            innerFilletRadiusPx = 18f * scale * density
+            cutoutWidthPx = 0f,
+            cutoutHeightPx = 0f,
+            outerRadiusPx = radiusPx,
+            tabRadiusPx = radiusPx,
+            innerFilletRadiusPx = 0f,
+            flatTopCorners = true
         )
 
+        val padH = UiUtils.dpToPx(this, metrics?.containerPaddingHDp ?: 6f)
+        val actionsEndInset = (binding.headerActionsContainer.layoutParams as? FrameLayout.LayoutParams)
+            ?.marginEnd ?: (lastInsetRight + padH)
         val dispPadEnd = binding.displayBasin.paddingEnd
-        val notchClearancePx = (cutoutW.roundToInt() + UiUtils.dpToPx(this, 12f) - dispPadEnd)
-            .coerceAtLeast(cutoutW.roundToInt())
+        val notchClearancePx = (actionsW + actionsEndInset + UiUtils.dpToPx(this, 10f) - dispPadEnd)
+            .coerceAtLeast(actionsW)
         (binding.tvLastCalculation.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             if (lp.marginEnd != notchClearancePx) {
                 lp.marginEnd = notchClearancePx
@@ -836,7 +975,7 @@ class MainActivity : AppCompatActivity() {
 
         val compactNotch = metrics?.isCompactNotchMode == true
         val activePadEnd = if (compactNotch) {
-            (cutoutW.roundToInt() + UiUtils.dpToPx(this, 12f) - dispPadEnd).coerceAtLeast(0)
+            (actionsW + actionsEndInset + UiUtils.dpToPx(this, 10f) - dispPadEnd).coerceAtLeast(0)
         } else {
             0
         }
@@ -844,10 +983,29 @@ class MainActivity : AppCompatActivity() {
             binding.displayActiveGroup.setPaddingRelative(0, 0, activePadEnd, 0)
         }
 
-        binding.displayCutoutSpacer.minimumHeight = if (compactNotch) {
+        val baseSpacerMinPx = if (compactNotch) {
             0
         } else {
             UiUtils.dpToPx(this, if (scale >= 0.85f) 6f else 4f)
+        }
+        binding.displayCutoutSpacer.minimumHeight = if (
+            !compactNotch && isScientificMode && !isWideLandscapeActive
+        ) {
+            val topExtensionPx = lastInsetTop + UiUtils.dpToPx(this, metrics?.topSplitHandlePaddingDp ?: 0f)
+            val actionsLp = binding.headerActionsContainer.layoutParams as? FrameLayout.LayoutParams
+            val actionsTop = actionsLp?.topMargin ?: topExtensionPx
+            val actionsH = binding.headerActionsContainer.height.takeIf { it > 0 }
+                ?: UiUtils.dpToPx(this, metrics?.topBarHeightDp ?: 44f)
+            val actionsBottom = actionsTop + actionsH
+            val dispPadTop = binding.displayBasin.paddingTop.takeIf { it > 0 }
+                ?: (topExtensionPx + UiUtils.dpToPx(this, metrics?.displayPadVDp ?: 12f))
+            val lastCalcH = binding.tvLastCalculation.height.takeIf { it > 0 }
+                ?: binding.tvLastCalculation.lineHeight.takeIf { it > 0 }
+                ?: UiUtils.dpToPx(this, 15f)
+            val lastCalcBottom = dispPadTop + lastCalcH + UiUtils.dpToPx(this, metrics?.lastCalcMarginBottomDp ?: 3f)
+            (actionsBottom + UiUtils.dpToPx(this, 16f) - lastCalcBottom).coerceAtLeast(baseSpacerMinPx)
+        } else {
+            baseSpacerMinPx
         }
     }
 
@@ -1261,7 +1419,7 @@ class MainActivity : AppCompatActivity() {
                 tray.translationY = 0f
             }
         } else {
-            if (animate && areSystemAnimationsEnabled() && tray.visibility == View.VISIBLE) {
+            if (animate && areSystemAnimationsEnabled() && tray.isVisible) {
                 tray.animate()
                     .alpha(0f)
                     .translationY(UiUtils.dpToPxF(this, -10f))
@@ -1619,9 +1777,7 @@ class MainActivity : AppCompatActivity() {
         val availableW = if (containerW > 0) {
             (containerW - binding.tvExpression.paddingLeft - binding.tvExpression.paddingRight).toFloat()
         } else {
-            val outerPadPx = UiUtils.dpToPx(this, metrics.containerPaddingHDp) * 2 +
-                UiUtils.dpToPx(this, metrics.displayMarginHDp) * 2 +
-                UiUtils.dpToPx(this, metrics.displayPadHDp) * 2 +
+            val outerPadPx = UiUtils.dpToPx(this, metrics.displayPadHDp) * 2 +
                 UiUtils.dpToPx(this, 10f)
             (lastAppliedUsableWidthPx - outerPadPx).coerceAtLeast(1).toFloat()
         }
@@ -1746,6 +1902,7 @@ class MainActivity : AppCompatActivity() {
         if (MemoryStateMachine.applyMemoryClear(prefs)) {
             lastActionWasMemoryRecall = false
             updateMemoryButtonsState()
+        UpdateChecker.showPendingUpdateIfNeeded(this)
             showSnackbar(getString(R.string.msg_memory_cleared))
         }
     }
@@ -1783,6 +1940,7 @@ class MainActivity : AppCompatActivity() {
         if (updated) {
             HapticEngine.action(if (add) binding.btnMPlus else binding.btnMMinus)
             updateMemoryButtonsState()
+        UpdateChecker.showPendingUpdateIfNeeded(this)
         }
     }
 
@@ -1893,7 +2051,7 @@ class MainActivity : AppCompatActivity() {
             startFloatingOverlay()
             return
         }
-        val packageUri = Uri.parse("package:$packageName")
+        val packageUri = "package:$packageName".toUri()
         val permIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
         try {
             overlayPermissionLauncher.launch(permIntent)

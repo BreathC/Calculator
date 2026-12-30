@@ -286,4 +286,50 @@ class ResponsiveMetricsCalculatorTest {
         assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel("2732842"))
         assertEquals(null, com.calc.pvt.MainActivity.formatPrevResultLabel("Powered by BreathC"))
     }
+
+    @Test
+    fun portraitSquareKeypadHeight_matchesSquareAspectAndClampsCleanly() {
+        // 412dp phone -> 400px inner keypad, 4px margin -> singleColWidth = (400 - 32)/4 = 92
+        // keyH = round(92 * 0.98) = 90, rowH = 90 + 8 = 98, keypadH = 5 * 98 = 490 < 635 budget
+        val fullPhoneH = ResponsiveMetricsCalculator.computePortraitSquareKeypadHeightPx(
+            innerKeypadWidthPx = 400,
+            basicKeyMarginPx = 4,
+            availKeypadBudgetPx = 635
+        )
+        assertEquals(490, fullPhoneH)
+
+        // Short compact phone / split-screen: clamps smoothly to available budget
+        val splitH = ResponsiveMetricsCalculator.computePortraitSquareKeypadHeightPx(
+            innerKeypadWidthPx = 400,
+            basicKeyMarginPx = 2,
+            availKeypadBudgetPx = 240
+        )
+        assertEquals(240, splitH)
+    }
+
+    @Test
+    fun sciExpandedDisplayHeight_includesStatusInsetAndHeaderClearance() {
+        // 3.0x phone (738dp usable -> 144dp base display + 38dp status bar)
+        val total360 = ResponsiveMetricsCalculator.computeSciDisplayTotalHeightPx(
+            baseDisplayHeightPx = 432,
+            topExtensionPx = 114,
+            headerBottomRelExtPx = 138,
+            minClearanceBelowHeaderPx = 48,
+            activeGroupHeightPx = 226,
+            displayPadBottomPx = 36
+        )
+        // Must guarantee status bar inset + 16dp header clearance + active expression/preview height
+        assertEquals(448 + 114, total360)
+
+        // Tall 412x915 phone (169dp base display > 150dp clearance floor -> preserves full base + status inset)
+        val total412 = ResponsiveMetricsCalculator.computeSciDisplayTotalHeightPx(
+            baseDisplayHeightPx = 507,
+            topExtensionPx = 108,
+            headerBottomRelExtPx = 138,
+            minClearanceBelowHeaderPx = 48,
+            activeGroupHeightPx = 226,
+            displayPadBottomPx = 36
+        )
+        assertEquals(507 + 108, total412)
+    }
 }

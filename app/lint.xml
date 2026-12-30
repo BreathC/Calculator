@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Locked runtime/SDK/dependency configurations (preserve exact v0.02 behavior & < 1.50 MB ceiling) -->
+    <issue id="InlinedApi">
+        <ignore path="src/main/java/com/calc/pvt/core/HapticEngine.kt" />
+    </issue>
+
+    <issue id="UnusedAttribute">
+        <ignore path="src/main/AndroidManifest.xml" />
+    </issue>
+
+    <issue id="OldTargetApi">
+        <ignore path="build.gradle.kts" />
+    </issue>
+
+    <issue id="GradleDependency">
+        <ignore path="build.gradle.kts" />
+        <ignore regexp="libs\.versions\.toml" />
+    </issue>
+
+    <!-- Locked backend repositories untouched by UI/lint cleanup pass -->
+    <issue id="UseKtx">
+        <ignore path="src/main/java/com/calc/pvt/converter/CurrencyRateRepository.kt" />
+        <ignore path="src/main/java/com/calc/pvt/history/HistoryRepository.kt" />
+        <ignore path="src/main/java/com/calc/pvt/notes/NotesRepository.kt" />
+        <ignore path="src/main/java/com/calc/pvt/tools/MetalRatesRepository.kt" />
+    </issue>
+
+    <!-- Intentional calculator matrix weights, display spacer weights, and compact micro-labels -->
+    <issue id="TooManyViews">
+        <ignore path="src/main/res/layout/activity_main.xml" />
+    </issue>
+
+    <issue id="SmallSp">
+        <ignore path="src/main/res/layout/item_tool_card.xml" />
+        <ignore path="src/main/res/layout/layout_tool_bmi.xml" />
+        <ignore path="src/main/res/layout/overlay_floating_calculator.xml" />
+    </issue>
+
+    <issue id="NestedWeights">
+        <ignore path="src/main/res/layout/activity_main.xml" />
+        <ignore path="src/main/res/layout-w600dp-land/activity_main.xml" />
+        <ignore path="src/main/res/layout/activity_unit_converter.xml" />
+        <ignore path="src/main/res/layout/overlay_floating_calculator.xml" />
+        <ignore path="src/main/res/layout/activity_note_editor.xml" />
+        <ignore path="src/main/res/layout/activity_notes.xml" />
+    </issue>
+
+    <!-- Intentional EN-only calculator literals & formatted numeric readouts (avoids resources.arsc bloat) -->
+    <issue id="HardcodedText">
+        <ignore path="src/main/res/layout/activity_main.xml" />
+        <ignore path="src/main/res/layout-w600dp-land/activity_main.xml" />
+        <ignore path="src/main/res/layout/overlay_floating_calculator.xml" />
+        <ignore path="src/main/res/layout/activity_unit_converter.xml" />
+        <ignore path="src/main/res/layout/activity_settings.xml" />
+        <ignore path="src/main/res/layout/activity_notes.xml" />
+        <ignore path="src/main/res/layout/activity_note_editor.xml" />
+        <ignore path="src/main/res/layout/activity_text_counter.xml" />
+        <ignore path="src/main/res/layout/dialog_process_text.xml" />
+        <ignore path="src/main/res/layout/dialog_vault_lock_config.xml" />
+        <ignore path="src/main/res/layout/dialog_vault_pin_unlock.xml" />
+        <ignore path="src/main/res/layout/layout_tool_age_date.xml" />
+        <ignore path="src/main/res/layout/layout_tool_bmi.xml" />
+        <ignore path="src/main/res/layout/layout_tool_discount.xml" />
+        <ignore path="src/main/res/layout/layout_tool_emi.xml" />
+        <ignore path="src/main/res/layout/layout_tool_fuel_cost.xml" />
+        <ignore path="src/main/res/layout/layout_tool_gst.xml" />
+        <ignore path="src/main/res/layout/layout_tool_metal_rates.xml" />
+        <ignore path="src/main/res/layout/layout_tool_percentage.xml" />
+        <ignore path="src/main/res/layout/layout_tool_price_compare.xml" />
+        <ignore path="src/main/res/layout/layout_tool_profit_margin.xml" />
+        <ignore path="src/main/res/layout/layout_tool_sip_fd.xml" />
+        <ignore path="src/main/res/layout/layout_tool_tip_split.xml" />
+    </issue>
+
+    <issue id="SetTextI18n">
+        <ignore path="src/main/java/com/calc/pvt/notes/NoteEditorActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/notes/NotesActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/tools/MetalRatesActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/tools/PercentageActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/settings/SettingsActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/tools/AgeDateActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/tools/FuelCostActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/tools/SipFdActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/tools/TextCounterActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/tools/BmiActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/overlay/FloatingOverlayService.kt" />
+        <ignore path="src/main/java/com/calc/pvt/tools/ProfitMarginActivity.kt" />
+        <ignore path="src/main/java/com/calc/pvt/os/ProcessTextActivity.kt" />
+    </issue>
+</lint>

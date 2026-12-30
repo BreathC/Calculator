@@ -167,7 +167,7 @@
                                 android:ellipsize="end"
                                 android:includeFontPadding="false"
                                 android:maxLines="1"
-                                android:textColor="@color/accent_operator"
+                                android:textColor="@color/neu_equals_shadow"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
 

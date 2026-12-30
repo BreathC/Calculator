@@ -14,6 +14,7 @@ import com.calc.pvt.core.PreferencesStore
 import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivitySettingsBinding
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -198,7 +199,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun renderPrecision() {
         val p = prefs.decimalPrecision
-        binding.tvPrecisionValue.text = p.toString()
+        binding.tvPrecisionValue.text = String.format(Locale.getDefault(), "%d", p)
         binding.btnPrecisionMinus.alpha = if (p <= PreferencesStore.MIN_PRECISION) 0.4f else 1f
         binding.btnPrecisionPlus.alpha = if (p >= PreferencesStore.MAX_PRECISION) 0.4f else 1f
     }

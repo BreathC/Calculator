@@ -76,8 +76,8 @@ object ProfitMarginEngine {
         quantity: BigDecimal = BigDecimal.ONE,
         overhead: BigDecimal = BigDecimal.ZERO
     ): ProfitResult {
-        if (targetMarginPercent >= ONE_HUNDRED) {
-            return ProfitResult.Error("Target margin must be < 100%")
+        if (targetMarginPercent.signum() < 0 || targetMarginPercent >= ONE_HUNDRED) {
+            return ProfitResult.Error("Target margin must be 0% to < 100%")
         }
         val safeCost = if (costPrice.signum() < 0) BigDecimal.ZERO else costPrice
         val safeQty = if (quantity.signum() < 0) BigDecimal.ZERO else quantity

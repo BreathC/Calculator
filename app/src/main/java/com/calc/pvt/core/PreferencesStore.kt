@@ -2,6 +2,7 @@ package com.calc.pvt.core
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * Single typed wrapper around [SharedPreferences].
@@ -11,18 +12,18 @@ class PreferencesStore internal constructor(private val prefs: SharedPreferences
 
     var hapticsEnabled: Boolean
         get() = prefs.getBoolean(KEY_HAPTICS_ENABLED, true)
-        set(value) = prefs.edit().putBoolean(KEY_HAPTICS_ENABLED, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_HAPTICS_ENABLED, value) }
 
     var indianGrouping: Boolean
         get() = prefs.getBoolean(KEY_INDIAN_GROUPING, false)
-        set(value) = prefs.edit().putBoolean(KEY_INDIAN_GROUPING, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_INDIAN_GROUPING, value) }
 
     var decimalPrecision: Int
         get() = prefs.getInt(KEY_DECIMAL_PRECISION, DEFAULT_PRECISION)
             .coerceIn(MIN_PRECISION, MAX_PRECISION)
-        set(value) = prefs.edit()
-            .putInt(KEY_DECIMAL_PRECISION, value.coerceIn(MIN_PRECISION, MAX_PRECISION))
-            .apply()
+        set(value) = prefs.edit {
+            putInt(KEY_DECIMAL_PRECISION, value.coerceIn(MIN_PRECISION, MAX_PRECISION))
+        }
 
     var defaultAngleMode: String
         get() = when (prefs.getString(KEY_DEFAULT_ANGLE_MODE, ANGLE_DEG)) {
@@ -31,27 +32,27 @@ class PreferencesStore internal constructor(private val prefs: SharedPreferences
         }
         set(value) {
             val normalized = if (value == ANGLE_RAD) ANGLE_RAD else ANGLE_DEG
-            prefs.edit().putString(KEY_DEFAULT_ANGLE_MODE, normalized).apply()
+            prefs.edit { putString(KEY_DEFAULT_ANGLE_MODE, normalized) }
         }
 
     var keepScreenOn: Boolean
         get() = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
-        set(value) = prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_KEEP_SCREEN_ON, value) }
 
     var floatingOpacity: Float
         get() = prefs.getFloat(KEY_FLOATING_OPACITY, DEFAULT_FLOATING_OPACITY)
             .coerceIn(MIN_FLOATING_OPACITY, MAX_FLOATING_OPACITY)
-        set(value) = prefs.edit()
-            .putFloat(KEY_FLOATING_OPACITY, value.coerceIn(MIN_FLOATING_OPACITY, MAX_FLOATING_OPACITY))
-            .apply()
+        set(value) = prefs.edit {
+            putFloat(KEY_FLOATING_OPACITY, value.coerceIn(MIN_FLOATING_OPACITY, MAX_FLOATING_OPACITY))
+        }
 
     var memoryValue: String
         get() = prefs.getString(KEY_MEMORY_VALUE, "0") ?: "0"
-        set(value) = prefs.edit().putString(KEY_MEMORY_VALUE, value).apply()
+        set(value) = prefs.edit { putString(KEY_MEMORY_VALUE, value) }
 
     var hasMemoryValue: Boolean
         get() = prefs.getBoolean(KEY_HAS_MEMORY_VALUE, false)
-        set(value) = prefs.edit().putBoolean(KEY_HAS_MEMORY_VALUE, value).apply()
+        set(value) = prefs.edit { putBoolean(KEY_HAS_MEMORY_VALUE, value) }
 
     /**
      * Upgrade/migration guard: if `KEY_HAS_MEMORY_VALUE` is absent on launch, reset legacy
@@ -59,16 +60,16 @@ class PreferencesStore internal constructor(private val prefs: SharedPreferences
      */
     fun normalizeLegacyMemoryState() {
         if (!prefs.contains(KEY_HAS_MEMORY_VALUE)) {
-            prefs.edit()
-                .putBoolean(KEY_HAS_MEMORY_VALUE, false)
-                .putString(KEY_MEMORY_VALUE, "0")
-                .apply()
+            prefs.edit {
+                putBoolean(KEY_HAS_MEMORY_VALUE, false)
+                putString(KEY_MEMORY_VALUE, "0")
+            }
         }
     }
 
     var lastCalcResult: String
         get() = prefs.getString(KEY_LAST_CALC_RESULT, "") ?: ""
-        set(value) = prefs.edit().putString(KEY_LAST_CALC_RESULT, value).apply()
+        set(value) = prefs.edit { putString(KEY_LAST_CALC_RESULT, value) }
 
     fun registerChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
         prefs.registerOnSharedPreferenceChangeListener(listener)

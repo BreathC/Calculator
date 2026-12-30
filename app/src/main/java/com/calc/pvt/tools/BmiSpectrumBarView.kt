@@ -2,12 +2,14 @@ package com.calc.pvt.tools
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.withClip
+import com.calc.pvt.R
 
 /**
  * Zero-allocation 4-zone BMI color spectrum bar (Underweight, Normal, Overweight, Obese)
@@ -29,7 +31,7 @@ class BmiSpectrumBarView @JvmOverloads constructor(
         style = Paint.Style.FILL
     }
     private val markerStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#0F1012")
+        color = ContextCompat.getColor(context, R.color.canvas_obsidian)
         style = Paint.Style.STROKE
         strokeWidth = 3f
     }
@@ -110,13 +112,12 @@ class BmiSpectrumBarView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         if (width <= 0 || height <= 0) return
 
-        val saveCount = canvas.save()
-        canvas.clipPath(clipPath)
-        canvas.drawRect(zone1Rect, underweightPaint)
-        canvas.drawRect(zone2Rect, normalPaint)
-        canvas.drawRect(zone3Rect, overweightPaint)
-        canvas.drawRect(zone4Rect, obesePaint)
-        canvas.restoreToCount(saveCount)
+        canvas.withClip(clipPath) {
+            drawRect(zone1Rect, underweightPaint)
+            drawRect(zone2Rect, normalPaint)
+            drawRect(zone3Rect, overweightPaint)
+            drawRect(zone4Rect, obesePaint)
+        }
 
         if (markerX >= 0f) {
             canvas.drawCircle(markerX, markerY, markerRadius, markerFillPaint)

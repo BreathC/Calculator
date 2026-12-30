@@ -22,7 +22,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class MetalRatesRepository internal constructor(
     private val prefs: SharedPreferences,
-    private val currencyRepo: CurrencyRateRepository? = null
+    private val currencyRepo: CurrencyRateRepository? = null,
+    preloadSync: Boolean = true
 ) {
 
     data class MetalSnapshot(
@@ -42,8 +43,16 @@ class MetalRatesRepository internal constructor(
     private var silverPerGram: BigDecimal = MetalRatesEngine.DEFAULT_SILVER_PER_GRAM_INR
     private var lastUpdatedMillis: Long = 0L
     private var isLiveCached: Boolean = false
+    @Volatile
+    private var prefsLoaded: Boolean = false
 
     init {
+        if (preloadSync) {
+            loadFromPrefs()
+        }
+    }
+
+    fun prewarm() {
         loadFromPrefs()
     }
 
@@ -150,19 +159,21 @@ class MetalRatesRepository internal constructor(
     }
 
     private fun loadFromPrefs() {
+        if (prefsLoaded) return
         val goldStr = prefs.getString(KEY_GOLD_PER_GRAM, null)
         val silverStr = prefs.getString(KEY_SILVER_PER_GRAM, null)
         val ts = prefs.getLong(KEY_UPDATED_MS, 0L)
 
         val g = goldStr?.toBigDecimalOrNull()
         val s = silverStr?.toBigDecimalOrNull()
-        if (g != null && g.signum() > 0 && s != null && s.signum() > 0) {
-            synchronized(lock) {
+        synchronized(lock) {
+            if (!isLiveCached && g != null && g.signum() > 0 && s != null && s.signum() > 0) {
                 gold24kPerGram = g
                 silverPerGram = s
                 lastUpdatedMillis = ts
                 isLiveCached = ts > 0L
             }
+            prefsLoaded = true
         }
     }
 
@@ -182,9 +193,13 @@ class MetalRatesRepository internal constructor(
             return instance ?: synchronized(this) {
                 val appCtx = context.applicationContext
                 instance ?: MetalRatesRepository(
-                    appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
-                    CurrencyRateRepository.getInstance(appCtx)
-                ).also { instance = it }
+                    prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+                    currencyRepo = CurrencyRateRepository.getInstance(appCtx),
+                    preloadSync = false
+                ).also { repo ->
+                    instance = repo
+                    AppExecutors.runIo { repo.prewarm() }
+                }
             }
         }
     }

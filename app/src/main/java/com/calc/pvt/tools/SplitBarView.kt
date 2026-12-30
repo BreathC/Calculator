@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.withClip
 import com.calc.pvt.R
 import java.math.BigDecimal
 
@@ -84,18 +85,17 @@ class SplitBarView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         if (width <= 0 || height <= 0) return
 
-        val saveCount = canvas.save()
-        canvas.clipPath(clipPath)
-        if (!hasData) {
-            canvas.drawRect(fullRect, trackPaint)
-        } else {
-            if (leftRect.width() > 0f) {
-                canvas.drawRect(leftRect, leftPaint)
-            }
-            if (rightRect.width() > 0f) {
-                canvas.drawRect(rightRect, rightPaint)
+        canvas.withClip(clipPath) {
+            if (!hasData) {
+                drawRect(fullRect, trackPaint)
+            } else {
+                if (leftRect.width() > 0f) {
+                    drawRect(leftRect, leftPaint)
+                }
+                if (rightRect.width() > 0f) {
+                    drawRect(rightRect, rightPaint)
+                }
             }
         }
-        canvas.restoreToCount(saveCount)
     }
 }

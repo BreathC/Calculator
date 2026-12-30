@@ -23,6 +23,7 @@ object ExpressionInputSanitizer {
         val out = StringBuilder(bounded.length)
         var i = 0
         var inNumberWithDot = false
+        var inNumberHasComma = false
 
         while (i < bounded.length) {
             val ch = bounded[i]
@@ -46,21 +47,25 @@ object ExpressionInputSanitizer {
                 }
                 ch == '+' -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     out.append('+')
                     i++
                 }
                 ch == '-' || ch == '−' || ch == '–' || ch == '—' -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     out.append('−')
                     i++
                 }
                 ch == '*' || ch == '×' || ch == '·' -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     out.append('×')
                     i++
                 }
                 ch == '/' || ch == '÷' || ch == '∕' -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     out.append('÷')
                     i++
                 }
@@ -68,21 +73,25 @@ object ExpressionInputSanitizer {
                     ch == '|' || ch == '!' || ch == '²' || ch == '³' ||
                     ch == 'π' || ch == '√' || ch == '∛' -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     out.append(ch)
                     i++
                 }
                 ch == '[' || ch == '{' -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     out.append('(')
                     i++
                 }
                 ch == ']' || ch == '}' -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     out.append(')')
                     i++
                 }
                 ch == 'E' && isScientificExponentStart(bounded, i, out) -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     out.append('E')
                     i++
                     if (i < bounded.length && (bounded[i] == '+' || bounded[i] == '-' || bounded[i] == '−')) {
@@ -92,6 +101,7 @@ object ExpressionInputSanitizer {
                 }
                 ch.isLetter() -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     val start = i
                     while (i < bounded.length && bounded[i].isLetter()) {
                         i++
@@ -105,18 +115,60 @@ object ExpressionInputSanitizer {
                     }
                 }
                 ch == ',' -> {
-                    // Preserve number continuity across thousand separators like 1,250.50
+                    // Treat single comma not followed by 3 digits (and with no dot/prior comma) as decimal separator
+                    if (!inNumberWithDot && !inNumberHasComma && isDecimalComma(bounded, i)) {
+                        out.append('.')
+                        inNumberWithDot = true
+                    } else {
+                        inNumberHasComma = true
+                    }
                     i++
                 }
                 // Strip spaces, currency symbols, '=' and any unsafe characters
                 else -> {
                     inNumberWithDot = false
+                    inNumberHasComma = false
                     i++
                 }
             }
         }
 
         return out.toString()
+    }
+
+    /**
+     * Normalizes a single numeric field string: preserves Indian/International thousand commas
+     * while converting a lone comma-decimal (e.g., "12,5" or "12,50") into "12.5" / "12.50".
+     */
+    fun normalizeDecimalText(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || !trimmed.contains(',')) return trimmed
+        if (trimmed.contains('.')) return trimmed.replace(",", "")
+        val firstComma = trimmed.indexOf(',')
+        val lastComma = trimmed.lastIndexOf(',')
+        if (firstComma != lastComma) return trimmed.replace(",", "")
+        val before = trimmed.substring(0, firstComma).removePrefix("-").removePrefix("+")
+        val after = trimmed.substring(firstComma + 1)
+        val digitsOnly = before.isNotEmpty() && before.all { it in '0'..'9' } &&
+            after.isNotEmpty() && after.all { it in '0'..'9' }
+        return if (digitsOnly && after.length != 3) {
+            trimmed.replace(',', '.')
+        } else {
+            trimmed.replace(",", "")
+        }
+    }
+
+    private fun isDecimalComma(input: String, commaIndex: Int): Boolean {
+        if (commaIndex == 0 || !isAsciiOrFullWidthDigit(input[commaIndex - 1])) return false
+        var j = commaIndex + 1
+        var digitRun = 0
+        while (j < input.length && isAsciiOrFullWidthDigit(input[j])) {
+            digitRun++
+            j++
+        }
+        if (digitRun == 0 || digitRun == 3) return false
+        if (j < input.length && (input[j] == '.' || input[j] == ',')) return false
+        return true
     }
 
     private fun isAsciiOrFullWidthDigit(ch: Char): Boolean {

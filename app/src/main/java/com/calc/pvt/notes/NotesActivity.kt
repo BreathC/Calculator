@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -21,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.calc.pvt.R
@@ -80,9 +80,10 @@ class NotesActivity : AppCompatActivity() {
         prefs = PreferencesStore.getInstance(this)
         ScreenWakeHelper.apply(this)
         repository = NotesRepository.getInstance(this)
+        updateSecureWindowFlag()
 
         if (savedInstanceState != null) {
-            isUnlocked = savedInstanceState.getBoolean(STATE_UNLOCKED, false)
+            isUnlocked = savedInstanceState.getBoolean(STATE_UNLOCKED, false) && repository.isSessionUnlocked()
             currentQuery = savedInstanceState.getString(STATE_QUERY, "")
         }
 
@@ -101,6 +102,7 @@ class NotesActivity : AppCompatActivity() {
 
         if (!repository.isLockEnabled) {
             isUnlocked = true
+            repository.setSessionUnlocked(true)
         }
         renderVaultVisibility()
     }
@@ -114,13 +116,16 @@ class NotesActivity : AppCompatActivity() {
         super.onResume()
         isStateSaved = false
         ScreenWakeHelper.apply(this)
+        updateSecureWindowFlag()
         updateLockIcon()
 
         if (!repository.isLockEnabled) {
             isUnlocked = true
+            repository.setSessionUnlocked(true)
             renderVaultVisibility()
             loadAndRenderNotes()
         } else if (isUnlocked) {
+            repository.setSessionUnlocked(true)
             renderVaultVisibility()
             loadAndRenderNotes()
         } else {
@@ -303,6 +308,7 @@ class NotesActivity : AppCompatActivity() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 if (!canShowWindowUi()) return
                 isUnlocked = true
+                repository.setSessionUnlocked(true)
                 dismissActiveDialog()
                 renderVaultVisibility()
                 loadAndRenderNotes()
@@ -399,6 +405,7 @@ class NotesActivity : AppCompatActivity() {
                     if (verified) {
                         HapticEngine.confirm(dlgBinding.btnPinConfirm)
                         isUnlocked = true
+                        repository.setSessionUnlocked(true)
                         dismissActiveDialog()
                         renderVaultVisibility()
                         loadAndRenderNotes()
@@ -510,6 +517,8 @@ class NotesActivity : AppCompatActivity() {
                 if (verified) {
                     repository.disableLock()
                     isUnlocked = true
+                    repository.setSessionUnlocked(true)
+                    updateSecureWindowFlag()
                     updateLockIcon()
                     dismissActiveDialog()
                     renderVaultVisibility()
@@ -566,6 +575,8 @@ class NotesActivity : AppCompatActivity() {
                             dlgBinding.btnLockConfigSave.isEnabled = true
                             if (saved) {
                                 isUnlocked = true
+                                repository.setSessionUnlocked(true)
+                                updateSecureWindowFlag()
                                 updateLockIcon()
                                 dismissActiveDialog()
                                 showSnackbar("Vault security updated")
@@ -587,6 +598,8 @@ class NotesActivity : AppCompatActivity() {
                     dlgBinding.btnLockConfigSave.isEnabled = true
                     if (saved) {
                         isUnlocked = true
+                        repository.setSessionUnlocked(true)
+                        updateSecureWindowFlag()
                         updateLockIcon()
                         dismissActiveDialog()
                         showSnackbar("Vault lock enabled")
@@ -598,9 +611,18 @@ class NotesActivity : AppCompatActivity() {
         showDialogSafely(dialog)
     }
 
+    private fun updateSecureWindowFlag() {
+        val w = window ?: return
+        if (repository.isLockEnabled) {
+            w.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
     private fun configureObsidianDialogWindow(dialog: Dialog, secure: Boolean) {
         dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
                 @Suppress("DEPRECATION")
                 setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)

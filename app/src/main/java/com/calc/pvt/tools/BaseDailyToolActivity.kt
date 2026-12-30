@@ -27,6 +27,7 @@ import com.calc.pvt.core.PreferencesStore
 import com.calc.pvt.core.ScreenWakeHelper
 import com.calc.pvt.core.UiUtils
 import com.calc.pvt.databinding.ActivityDailyToolBaseBinding
+import com.calc.pvt.engine.ExpressionInputSanitizer
 import com.calc.pvt.engine.NumberFormatter
 import com.calc.pvt.ui.NeuDrawable
 import java.math.BigDecimal
@@ -230,7 +231,8 @@ abstract class BaseDailyToolActivity : AppCompatActivity() {
     }
 
     protected fun parseDecimal(editText: EditText, fallback: BigDecimal = BigDecimal.ZERO): BigDecimal {
-        val raw = editText.text?.toString()?.trim()?.replace(",", "") ?: return fallback
+        val text = editText.text?.toString() ?: return fallback
+        val raw = ExpressionInputSanitizer.normalizeDecimalText(text)
         if (raw.isEmpty() || raw == "." || raw == "-" || raw.length > 64) return fallback
         return try {
             val parsed = BigDecimal(raw)

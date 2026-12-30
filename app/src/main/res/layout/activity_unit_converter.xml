@@ -73,17 +73,24 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Conversion Cards Container -->
-        <LinearLayout
-            android:id="@+id/cardsContainer"
+        <!-- Conversion Cards Container (ScrollView preserves portrait centering and prevents short-window clipping) -->
+        <ScrollView
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginTop="4dp"
             android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:orientation="vertical">
+            android:fillViewport="true"
+            android:overScrollMode="never"
+            android:scrollbars="none">
 
-            <!-- From Card -->
+            <LinearLayout
+                android:id="@+id/cardsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <!-- From Card -->
             <LinearLayout
                 android:id="@+id/cardFrom"
                 android:layout_width="match_parent"
@@ -273,6 +280,7 @@
                 </HorizontalScrollView>
             </LinearLayout>
         </LinearLayout>
+        </ScrollView>
 
         <!-- Dynamic Hex A–F Row (enabled ONLY in Numeral Systems when From == HEX) -->
         <LinearLayout

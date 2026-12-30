@@ -98,24 +98,34 @@ object PriceCompareEngine {
             if (itemC != null) add(itemC)
         }
 
-        val validInputs = candidates.filter { item ->
-            item.unit.family == family &&
-                item.price != null && item.price.signum() > 0 &&
-                item.quantity != null && item.quantity.signum() > 0
+        data class ValidatedInput(
+            val input: ItemInput,
+            val price: BigDecimal,
+            val quantity: BigDecimal
+        )
+
+        val validInputs = candidates.mapNotNull { item ->
+            val p = item.price
+            val q = item.quantity
+            if (item.unit.family == family && p != null && p.signum() > 0 && q != null && q.signum() > 0) {
+                ValidatedInput(item, p, q)
+            } else {
+                null
+            }
         }
 
-        val (displayMultiplier, displayUnitLabel) = resolveDisplayBase(family, validInputs)
+        val (displayMultiplier, displayUnitLabel) = resolveDisplayBase(family, validInputs.map { it.input })
 
         if (validInputs.size < 2) {
-            val evaluated = validInputs.map { input ->
-                val exactBase = computeExactBaseUnitPrice(input)
+            val evaluated = validInputs.map { v ->
+                val exactBase = computeExactBaseUnitPrice(v.price, v.quantity, v.input.unit)
                 val perDisplay = roundDisplayPrice(exactBase.multiply(displayMultiplier, MC))
                 EvaluatedItem(
-                    id = input.id,
-                    label = input.label,
-                    price = input.price!!,
-                    quantity = input.quantity!!,
-                    unit = input.unit,
+                    id = v.input.id,
+                    label = v.input.label,
+                    price = v.price,
+                    quantity = v.quantity,
+                    unit = v.input.unit,
                     pricePerDisplayUnit = perDisplay,
                     exactPricePerBaseUnit = exactBase,
                     isCheapest = false
@@ -124,8 +134,8 @@ object PriceCompareEngine {
             return CompareResult.Incomplete(evaluated, displayUnitLabel)
         }
 
-        val basePriced = validInputs.map { input ->
-            input to computeExactBaseUnitPrice(input)
+        val basePriced = validInputs.map { v ->
+            v to computeExactBaseUnitPrice(v.price, v.quantity, v.input.unit)
         }
         val sortedByCost = basePriced.sortedBy { it.second }
         val cheapestExact = sortedByCost.first().second
@@ -142,13 +152,13 @@ object PriceCompareEngine {
         val isAllEqual = spreadPercent <= EQUAL_TOLERANCE_PERCENT
 
         if (isAllEqual) {
-            val items = basePriced.map { (input, exactBase) ->
+            val items = basePriced.map { (v, exactBase) ->
                 EvaluatedItem(
-                    id = input.id,
-                    label = input.label,
-                    price = input.price!!,
-                    quantity = input.quantity!!,
-                    unit = input.unit,
+                    id = v.input.id,
+                    label = v.input.label,
+                    price = v.price,
+                    quantity = v.quantity,
+                    unit = v.input.unit,
                     pricePerDisplayUnit = roundDisplayPrice(exactBase.multiply(displayMultiplier, MC)),
                     exactPricePerBaseUnit = exactBase,
                     isCheapest = false
@@ -173,10 +183,10 @@ object PriceCompareEngine {
             else exact.subtract(cheapestExact, MC)
                 .divide(exact, MC)
                 .multiply(ONE_HUNDRED, MC) <= EQUAL_TOLERANCE_PERCENT
-        }.map { it.first.id }.toSet()
+        }.map { it.first.input.id }.toSet()
 
-        val nextHigherExact = sortedByCost.firstOrNull { (input, _) ->
-            input.id !in cheapestIds
+        val nextHigherExact = sortedByCost.firstOrNull { (v, _) ->
+            v.input.id !in cheapestIds
         }?.second ?: highestExact
 
         val savingsPctRaw = if (nextHigherExact.signum() > 0) {
@@ -201,16 +211,16 @@ object PriceCompareEngine {
         val savingsHighestPerUnitRaw = highestExact.subtract(cheapestExact, MC)
             .multiply(displayMultiplier, MC)
 
-        val items = basePriced.map { (input, exactBase) ->
+        val items = basePriced.map { (v, exactBase) ->
             EvaluatedItem(
-                id = input.id,
-                label = input.label,
-                price = input.price!!,
-                quantity = input.quantity!!,
-                unit = input.unit,
+                id = v.input.id,
+                label = v.input.label,
+                price = v.price,
+                quantity = v.quantity,
+                unit = v.input.unit,
                 pricePerDisplayUnit = roundDisplayPrice(exactBase.multiply(displayMultiplier, MC)),
                 exactPricePerBaseUnit = exactBase,
-                isCheapest = input.id in cheapestIds
+                isCheapest = v.input.id in cheapestIds
             )
         }
 
@@ -251,12 +261,16 @@ object PriceCompareEngine {
         }
     }
 
-    private fun computeExactBaseUnitPrice(input: ItemInput): BigDecimal {
-        val baseQuantity = input.quantity!!.multiply(input.unit.toBaseFactor, MC)
+    private fun computeExactBaseUnitPrice(
+        price: BigDecimal,
+        quantity: BigDecimal,
+        unit: CompareUnit
+    ): BigDecimal {
+        val baseQuantity = quantity.multiply(unit.toBaseFactor, MC)
         return if (baseQuantity.signum() <= 0) {
             BigDecimal.ZERO
         } else {
-            input.price!!.divide(baseQuantity, MC)
+            price.divide(baseQuantity, MC)
         }
     }
 

@@ -12,9 +12,8 @@ import androidx.annotation.ColorInt
 import kotlin.math.abs
 
 /**
- * Allocation-free sculpted display basin drawable rendering an obsidian (#0A0B0D) card
- * with a continuous clockwise curved top-right cutout pocket for floating header icons.
- * Traces a 1dp anti-aliased #1F222B hairline border cleanly along the entire notched silhouette.
+ * Allocation-free sculpted display basin drawable rendering an obsidian (#1E1F23) card
+ * with optional top-right cutout pocket or borderless full-width rounded silhouette.
  */
 class NotchedDisplayDrawable(
     @ColorInt fillColor: Int,
@@ -59,7 +58,9 @@ class NotchedDisplayDrawable(
     private var outerRadiusPx: Float = 0f
     private var tabRadiusPx: Float = 0f
     private var innerFilletRadiusPx: Float = 0f
+    private var flatTopCorners: Boolean = false
 
+    private val cornerRadii = FloatArray(8)
     private var pathDirty: Boolean = true
     private var lastBoundsW: Int = -1
     private var lastBoundsH: Int = -1
@@ -69,7 +70,8 @@ class NotchedDisplayDrawable(
         cutoutHeightPx: Float,
         outerRadiusPx: Float,
         tabRadiusPx: Float,
-        innerFilletRadiusPx: Float
+        innerFilletRadiusPx: Float,
+        flatTopCorners: Boolean = false
     ) {
         val safeW = cutoutWidthPx.coerceAtLeast(0f)
         val safeH = cutoutHeightPx.coerceAtLeast(0f)
@@ -81,7 +83,8 @@ class NotchedDisplayDrawable(
             abs(this.cutoutHeightPx - safeH) < 0.25f &&
             abs(this.outerRadiusPx - safeOuter) < 0.25f &&
             abs(this.tabRadiusPx - safeTab) < 0.25f &&
-            abs(this.innerFilletRadiusPx - safeInner) < 0.25f
+            abs(this.innerFilletRadiusPx - safeInner) < 0.25f &&
+            this.flatTopCorners == flatTopCorners
         ) {
             return
         }
@@ -91,6 +94,7 @@ class NotchedDisplayDrawable(
         this.outerRadiusPx = safeOuter
         this.tabRadiusPx = safeTab
         this.innerFilletRadiusPx = safeInner
+        this.flatTopCorners = flatTopCorners
         this.pathDirty = true
         invalidateSelf()
     }
@@ -139,7 +143,19 @@ class NotchedDisplayDrawable(
 
         if (!g.isNotched) {
             arcRect.set(g.left, g.top, g.right, g.bottom)
-            path.addRoundRect(arcRect, g.rTopLeft, g.rTopLeft, Path.Direction.CW)
+            if (flatTopCorners) {
+                cornerRadii[0] = 0f
+                cornerRadii[1] = 0f
+                cornerRadii[2] = 0f
+                cornerRadii[3] = 0f
+                cornerRadii[4] = g.rBottomRight
+                cornerRadii[5] = g.rBottomRight
+                cornerRadii[6] = g.rBottomLeft
+                cornerRadii[7] = g.rBottomLeft
+                path.addRoundRect(arcRect, cornerRadii, Path.Direction.CW)
+            } else {
+                path.addRoundRect(arcRect, g.rTopLeft, g.rTopLeft, Path.Direction.CW)
+            }
             return
         }
 

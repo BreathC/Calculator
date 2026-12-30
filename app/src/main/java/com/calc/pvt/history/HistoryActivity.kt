@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +19,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.withScale
 import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -311,7 +312,7 @@ class HistoryActivity : AppCompatActivity() {
         val dialogBinding = DialogObsidianConfirmBinding.inflate(layoutInflater)
         dialog.setContentView(dialogBinding.root)
         dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             val baseW = binding.rootHistoryCanvas.width.takeIf { it > 0 }
                 ?: resources.displayMetrics.widthPixels
             val widthPx = (baseW * 0.90f).toInt()
@@ -381,7 +382,7 @@ class HistoryActivity : AppCompatActivity() {
      * Dual-direction swipe callback with seamless rounded full-slot backdrop reveal
      * and ZERO object allocations during [onChildDraw].
      * - Right-to-Left (LEFT): Delete (#DC4A4F + Trash icon) with 4s Undo banner
-     * - Left-to-Right (RIGHT): Pin (#636CCF + Pin icon) / Unpin (#4A5568 + Pin-Off icon)
+     * - Left-to-Right (RIGHT): Pin (#3B5185 + Pin icon) / Unpin (#4A5568 + Pin-Off icon)
      */
     private inner class SwipeActionCallback : ItemTouchHelper.SimpleCallback(
         0,
@@ -515,11 +516,10 @@ class HistoryActivity : AppCompatActivity() {
                     val scale = 0.85f + 0.15f * progress
                     val pivotX = (iconLeft + iconRight) * 0.5f
                     val pivotY = (iconTop + iconBottom) * 0.5f
-                    val saveCount = c.save()
-                    c.scale(scale, scale, pivotX, pivotY)
-                    icon.setBounds(iconLeft, iconTop, iconRight, iconBottom)
-                    icon.draw(c)
-                    c.restoreToCount(saveCount)
+                    c.withScale(scale, scale, pivotX, pivotY) {
+                        icon.setBounds(iconLeft, iconTop, iconRight, iconBottom)
+                        icon.draw(c)
+                    }
                 }
             }
 

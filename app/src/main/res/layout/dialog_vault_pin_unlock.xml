@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_dialog_obsidian"
-    android:orientation="vertical">
+    android:overScrollMode="never">
 
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:overScrollMode="never">
-
-        <LinearLayout
+    <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -78,6 +73,7 @@
                     android:focusable="true"
                     android:gravity="center_vertical"
                     android:includeFontPadding="false"
+                    android:paddingStart="0dp"
                     android:paddingEnd="12dp"
                     android:text="Biometrics"
                     android:textColor="@color/accent_equals"
@@ -126,5 +122,4 @@
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
-    </ScrollView>
-</LinearLayout>
+</ScrollView>

@@ -3,7 +3,6 @@ package com.calc.pvt.ui
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -14,6 +13,7 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.widget.ImageViewCompat
 import com.calc.pvt.R
 import com.calc.pvt.core.UiUtils
@@ -88,7 +88,7 @@ class ObsidianOverflowMenu(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             true
         ).apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             isOutsideTouchable = true
             elevation = UiUtils.dpToPxF(context, 10f)
         }
